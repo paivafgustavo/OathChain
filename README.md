@@ -402,8 +402,8 @@ For now, the **text, subject, state and city** of each record are stored togethe
 The symbol is **two interlocked rings**: one navy and one gold, which recall the links of a chain and the "O" and "C" of the name. The name is set in lowercase, in a sober, geometric typeface.
 
 <p align="center">
-  <img src="docs/apresentacao-claro.png" alt="OathChain logo on a light background" width="48%">
-  <img src="docs/apresentacao-escuro.png" alt="OathChain logo on a dark background" width="48%">
+  <img src="docs/simbolo-fundo-claro.png" alt="OathChain symbol for light backgrounds" width="48%">
+  <img src="docs/simbolo-fundo-escuro.png" alt="OathChain symbol for dark backgrounds" width="48%">
 </p>
 
 | Color | Code | Use |
