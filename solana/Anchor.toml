@@ -1,0 +1,13 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+# Troque pelo Program ID que o Solana Playground mostrar depois do deploy
+oathchain = "11111111111111111111111111111111"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"

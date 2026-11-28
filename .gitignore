@@ -23,3 +23,9 @@ ignition/deployments/chain-31337
 # local
 .vscode/
 servico/acuracia-resultado.json
+servico/estado-solana.json
+
+# noticias de teste (ficam so no PC)
+docs/NEWS-SOLANA.md
+docs/NOTICIAS-TESTE.md
+docs/NOTICIAS-TESTE*.pdf

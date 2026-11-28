@@ -75,6 +75,13 @@ Serviço de IA: `cd servico; npm install; npm start` (servidor + processamento) 
 - 25/11: versão para celular (até 720 px), só CSS no fim de estilo.css e inicio.css: topo numa linha (logo + carteira), menu vira barra fixa embaixo com ícones (`ICONE` em App.jsx, `.menu-ic` só aparece no celular), abas do Explorar numa linha, legenda fechada no celular (`LEGENDA_ABERTA`), abertura com palco 68px/84px e vista explodida reduzida. O computador não muda.
 - Rolagem suave com inércia: Lenis (`src/rolagem.js`, ligado no App; desligado com reduzir movimento e no toque). Troca de página usa `irAoTopo()`, não `window.scrollTo`. Na abertura, evitar sombras gigantes, blur e backdrop-filter: tudo que anima é só transform/opacity.
 
+## Solana (hackathon Dev3Pack, entrega até 29/11/2026 às 4h)
+- 28/11: programa Anchor em `solana/programs/oathchain/src/lib.rs` (registrar, IA provisória, recurso, voto aberto com justificativa, finalizar; sem sorteio, voto secreto, contestação ou candidatura). Publicação pelo **Solana Playground** (beta.solpg.io), porque o PC não tem Rust/WSL. Compila só lá: não foi compilado localmente.
+- O Gustavo pediu um SITE SEPARADO para a Solana, todo em inglês: `frontend-solana/` (cópia do `frontend/` com `useDados` lendo o programa via Phantom; Registro, Registrar e Participar reescritos; assuntos com chaves em inglês: Education, Economy, Sanitation, Health, Security, Environment, Other). O `frontend/` (Sepolia) voltou ao original, sem aba Solana. Vercel: projeto novo com Root Directory `frontend-solana`.
+- Cliente JS sem IDL (Borsh na mão) em `frontend-solana/src/solana/cliente.js`; cópia em `servico/src/solanaCliente.js` (manter iguais). Program ID em `frontend-solana/src/solana/solana.json`. Conteúdo do registro = JSON {texto, criterios, subassunto, uf, cidade} no campo `texto` (até 600 bytes).
+- Serviço: `npm run solana` (só Solana) ou `npm start` (liga a Solana se houver `SOLANA_PROGRAM_ID` + `SOLANA_CHAVE_AGENTE`). `npm run solana:carteira` cria a carteira do agente e grava no `.env` sem mostrar a chave.
+- Passo a passo e roteiro do vídeo: `docs/SOLANA.md`.
+
 ## Armadilhas já encontradas
 - **Tamanho do contrato:** limite de 24.576 bytes; hoje ~23,3 KB com `viaIR` + `runs: 50`. Qualquer função nova pode estourar: conferir após mudar.
 - **Alchemy + conta com delegação (EIP-7702):** erro `in-flight transaction limit reached for delegated accounts`. Os scripts já esperam e tentam de novo; a solução definitiva é usar uma conta comum para deploy/administração.

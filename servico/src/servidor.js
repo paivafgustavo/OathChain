@@ -4,6 +4,7 @@ import { config, modoDemo, temChaveDeIA } from "./config.js";
 import { rodarUmaVez, lerEstado, dentroDoLimite } from "./processador.js";
 import { lerRelatorio } from "./relatorio.js";
 import { verificarAfirmacao } from "./agentes.js";
+import { rodarSolanaUmaVez, solanaConfigurada } from "./solana.js";
 
 const pedidosPorIp = new Map(); // limite simples: 5 testes por hora por IP
 function liberado(ip) {
@@ -54,7 +55,12 @@ export function criarServidor() {
 // e o `npm start` saía sem rodar nada.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   criarServidor().listen(config.porta, () => console.log(`Serviço no ar: http://localhost:${config.porta} (${modoDemo() ? "MODO DEMONSTRAÇÃO" : "IA real"})`));
-  const ciclo = async () => { try { await rodarUmaVez(); } catch (e) { console.error("Ciclo falhou:", e.message); } };
+  const ciclo = async () => {
+    try { await rodarUmaVez(); } catch (e) { console.error("Ciclo falhou:", e.message); }
+    // Solana (hackathon): mesma IA, outro livro-razão. Só roda se SOLANA_PROGRAM_ID e SOLANA_CHAVE_AGENTE existirem.
+    try { await rodarSolanaUmaVez(); } catch (e) { console.error("[Solana] Ciclo falhou:", e.message); }
+  };
+  if (solanaConfigurada()) console.log("Solana ligada: programa " + process.env.SOLANA_PROGRAM_ID);
   ciclo();
   setInterval(ciclo, config.intervalo * 1000);
 }

@@ -5,499 +5,572 @@
   <img src="docs/logo-fundo-claro.png" alt="OathChain" width="420">
 </picture>
 
-### Um livro-razão público para promessas e afirmações que ninguém consegue apagar
+### A public ledger for promises and claims that nobody can erase
 
-*Registre. Verifique. Cobre. Corrija sem apagar.*
+*Record. Verify. Hold accountable. Correct without erasing.*
 
+![Solana](https://img.shields.io/badge/Solana-Anchor%20(devnet)-9945FF?logo=solana&logoColor=white)
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636?logo=solidity&logoColor=white)
 ![Hardhat](https://img.shields.io/badge/Hardhat-2.x-FFF100?logo=ethereum&logoColor=black)
 ![OpenZeppelin](https://img.shields.io/badge/OpenZeppelin-5.x-4E5EE4)
 ![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)
-![Testes](https://img.shields.io/badge/testes-76%20%2B%2011%20passando-2ea44f)
-![IA](https://img.shields.io/badge/IA-4%20agentes%20gratuitos-14b8a6)
-![Rede](https://img.shields.io/badge/rede-Sepolia%20(testnet)-8247E5)
-![Status](https://img.shields.io/badge/status-protótipo%20acadêmico-orange)
-![Licença](https://img.shields.io/badge/licença-MIT-blue)
+![Tests](https://img.shields.io/badge/tests-86%20%2B%2031%20passing-2ea44f)
+![AI](https://img.shields.io/badge/AI-4%20free%20agents-14b8a6)
+![Status](https://img.shields.io/badge/status-academic%20prototype-orange)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-[Visão geral](#-visão-geral) •
-[Como funciona](#-como-funciona) •
-[Verificação híbrida](#-verificação-híbrida-ia--júri) •
-[Revisores sem porteiro](#-revisores-sem-porteiro-candidatura-e-prova) •
-[A verdade muda com o tempo](#-a-verdade-muda-com-o-tempo) •
-[Regras](#-as-regras-do-jogo) •
-[O site](#-o-site) •
-[Como rodar](#-como-rodar) •
+[Solana (hackathon)](#-oathchain-on-solana-dev3pack-hackathon-2026) •
+[Overview](#-overview) •
+[How it works](#-how-it-works) •
+[Hybrid verification](#-hybrid-verification-ai--jury) •
+[Reviewers without a gatekeeper](#-reviewers-without-a-gatekeeper-application-and-probation) •
+[Truth changes over time](#-truth-changes-over-time) •
+[Rules](#-the-rules) •
+[The website](#-the-website) •
+[Getting started](#-getting-started) •
 [Roadmap](#-roadmap) •
-[Ameaças](#-modelo-de-ameaças) •
-[Limitações](#-limitações-e-riscos)
+[Threats](#-threat-model) •
+[Limitations](#-limitations-and-risks)
 
 </div>
 
 ---
 
-## 📖 Visão geral
+## ◎ OathChain on Solana (Dev3Pack Hackathon 2026)
 
-**OathChain** (do inglês *oath*, "juramento") é um contrato inteligente, com um site em cima dele, que funciona como um **livro-razão público de afirmações e promessas verificadas**.
+OathChain started as an Ethereum (Sepolia) project. **During the Dev3Pack Solana University Hackathon (Nov 27–29, 2026) it was ported to Solana**, with new pieces built for it:
 
-Qualquer pessoa pode **consultar**. A verificação é **híbrida**: quatro **agentes de IA** (100% gratuitos) pesquisam as fontes e dão um veredito **provisório** em minutos; **humanos** só entram para recorrer, em um **júri sorteado** com **voto secreto**. O resultado fica gravado na blockchain, com **data, autor, relatório da IA e histórico completo**, sem que ninguém consiga apagar ou reescrever o passado.
+| New during the hackathon | Where |
+|---|---|
+| **Anchor program** (Rust): record claims and promises, provisional AI verdict with the report hash, appeals, open votes with a justification and a source, finalization by majority | [`solana/programs/oathchain/src/lib.rs`](solana/programs/oathchain/src/lib.rs) |
+| **A dedicated website in English**, using the Phantom wallet: bookshelf, map of Brazil, timeline, record page with the AI panel and the reviewers' vote, admin panel | [`frontend-solana/`](frontend-solana/) |
+| **JS client without an IDL**: builds instructions and decodes accounts with Borsh by hand, so it does not depend on the Anchor version | [`frontend-solana/src/solana/cliente.js`](frontend-solana/src/solana/cliente.js) |
+| **AI service writing to Solana**: the same 4 agents verify Solana records and write the verdict on-chain; they also confirm and finalize records automatically | [`servico/src/solana.js`](servico/src/solana.js) |
 
-- 🗣️ **Afirmação:** uma declaração sobre um fato, sempre ligada a um **período de referência** (por exemplo, "em 2025").
-- 🤝 **Promessa:** um compromisso com **prazo** e **critérios mensuráveis** definidos no momento do registro.
+**Program ID (devnet):** [`DPSvGAqS1pcKwmdNZMmDHoKYQBrvyQNwYRRM6neJzkXx`](https://explorer.solana.com/address/DPSvGAqS1pcKwmdNZMmDHoKYQBrvyQNwYRRM6neJzkXx?cluster=devnet)
 
-> **Duas regras de ouro:**
-> 1. Só existe veredito se a **IA tiver confiança alta e ninguém recorrer**, ou se **mais de 50% do júri** concordar. Sem isso, nenhum veredito é gravado.
-> 2. Um veredito é uma **foto datada**, e não uma verdade eterna. Se o fato mudar, um **novo registro** o substitui, e o antigo continua visível como histórico.
+### Program design
 
-Este projeto é a entrega do **bloco 5 do curso de blockchain da LetsCocreate**.
+| Account (PDA) | Seeds | Holds |
+|---|---|---|
+| `Config` | `["config"]` | admin, AI agent wallet, record counter, number of active reviewers, appeal and voting windows, AI confidence threshold |
+| `Revisor` | `["revisor", wallet]` | reviewer wallet, active flag, number of votes |
+| `Registro` | `["registro", n]` | author, type, status, subject, period, content (JSON up to 600 bytes), AI verdict, confidence, **keccak256 hash of the AI report**, report URL (IPFS), deadlines, vote count, result |
+| `Voto` | `["voto", record, wallet]` | verdict, justification (≥ 40 characters), source link. `init` makes double voting impossible |
+
+| Instruction | Who | What it does |
+|---|---|---|
+| `inicializar` / `configurar` | admin | Creates the config; changes the AI agent and the windows |
+| `adicionar_revisor` / `alterar_revisor` | admin | Adds, removes or restores a reviewer (test phase) |
+| `registrar_afirmacao` / `registrar_promessa` | any wallet | Records a claim (with its reference period) or a promise (with a deadline) |
+| `registrar_verificacao_ia` | AI agent only | Writes verdict, confidence and report hash. Confidence ≥ 70% and not inconclusive → **Provisional** with an appeal window; otherwise it goes straight to the reviewers |
+| `recorrer_da_ia` | author or reviewer | Appeals a provisional verdict, sending it to the human reviewers |
+| `confirmar_ia` | anyone | After the window with no appeal, the AI verdict becomes final |
+| `abrir_verificacao` | anyone | Opens the reviewers' vote on a promise once its deadline has passed |
+| `votar` | active reviewer (not the author) | Open vote, with a justification and a source, in one transaction |
+| `finalizar` | anyone | After the deadline, or as soon as every reviewer has voted. More than 50% of reviewers → verdict; otherwise **No consensus** |
+
+### Why Solana
+
+- **Cost:** each record is a small account whose rent costs a fraction of a cent, so newsrooms could record thousands of claims.
+- **Speed:** confirmation in under a second. The AI verdict shows up on the page minutes after a record is created.
+- **Simple, auditable state:** every record, vote and reviewer is a PDA that anyone can inspect on Solana Explorer.
+
+### What the Solana version does not have yet
+
+The Solana port is the first version. Compared with the Sepolia contracts below, it does not yet have the randomly drawn jury, the secret vote (commit-reveal), challenges after a verdict, attached sources, or the reviewer application with a deposit and a probation period (the admin adds reviewers during the test phase). These are the next steps, along with VRF randomness for the jury draw.
+
+### Run the Solana version
+
+Full step-by-step guide (in Portuguese): [docs/SOLANA.md](docs/SOLANA.md).
+
+```powershell
+# 1. Website (paste the Program ID in frontend-solana/src/solana/solana.json)
+cd frontend-solana
+npm install
+npm run dev
+
+# 2. AI agent wallet + service (SOLANA_PROGRAM_ID and SOLANA_CLUSTER=devnet in servico/.env)
+cd servico
+npm install
+npm run solana:carteira    # creates the agent wallet and saves the key to .env without printing it
+npm run solana             # watches the program and writes the AI verdicts
+```
+
+The program is deployed with [Solana Playground](https://beta.solpg.io) (Anchor). Use Phantom in **Solana Devnet** mode.
 
 ---
 
-## 🎯 O problema
+## 📖 Overview
 
-| # | Problema | Como o OathChain responde |
+**OathChain** is a smart contract, with a website on top, that works as a **public ledger of verified claims and promises**.
+
+Anyone can **read** it. Verification is **hybrid**: four **AI agents** (100% free) research the sources and give a **provisional** verdict in minutes; **humans** only step in on appeal, in a **randomly drawn jury** that votes openly, each vote with a justification and a source (Sepolia version; a secret commit-reveal vote can be turned on). The result is stored on the blockchain with **date, author, AI report and full history**, and nobody can erase or rewrite the past.
+
+- 🗣️ **Claim:** a statement about a fact, always tied to a **reference period** (for example, "in 2025").
+- 🤝 **Promise:** a commitment with a **deadline** and **measurable criteria** defined when it is recorded.
+
+> **Two golden rules:**
+> 1. A verdict only exists if **the AI is highly confident and nobody appeals**, or if **more than 50% of the jury** agrees. Otherwise, no verdict is stored.
+> 2. A verdict is a **dated snapshot**, not an eternal truth. If the facts change, a **new record** supersedes it, and the old one stays visible as history.
+
+This project is the final assignment of **block 5 of the LetsCocreate blockchain course**, and it was extended to Solana for the Dev3Pack hackathon.
+
+---
+
+## 🎯 The problem
+
+| # | Problem | How OathChain answers |
 |---|----------|---------------------------|
-| 1 | **Falta de memória pública confiável.** Anos depois, ninguém lembra exatamente o que foi prometido. | Cada registro tem data e autor gravados na blockchain. |
-| 2 | **Verificações frágeis.** Vereditos podem ser editados ou sumir sem deixar rastro. | O histórico é imutável, e cada voto e cada rodada ficam registrados. |
-| 3 | **Promessas vagas.** *"Vou melhorar a saúde"* nunca pode ser cobrado. | Toda promessa exige **prazo** e **critérios definidos no registro**. |
-| 4 | **Veredito sem consenso.** Uma decisão apertada passa como se fosse certeza. | Sem mais de 50% dos revisores, nada é gravado como veredito. |
-| 5 | **Verdades que mudam.** Um dado correto hoje pode estar errado amanhã. | O veredito é datado, e uma **correção posterior substitui** o registro antigo sem apagá-lo. |
-| 6 | **Regras diferentes para pessoas diferentes.** | As mesmas regras, visíveis no contrato, valem para qualquer pessoa, partido ou tema. |
+| 1 | **No reliable public memory.** Years later, nobody remembers exactly what was promised. | Every record has its date and author stored on the blockchain. |
+| 2 | **Fragile fact-checks.** Verdicts can be edited or disappear without a trace. | The history is immutable, and every vote and every round is recorded. |
+| 3 | **Vague promises.** *"I will improve healthcare"* can never be checked. | Every promise requires a **deadline** and **criteria defined at recording time**. |
+| 4 | **Verdicts without consensus.** A narrow decision passes as certainty. | Without more than 50% of reviewers, nothing is stored as a verdict. |
+| 5 | **Truths that change.** A correct figure today can be wrong tomorrow. | The verdict is dated, and a **later correction supersedes** the old record without deleting it. |
+| 6 | **Different rules for different people.** | The same rules, visible in the code, apply to every person, party or subject. |
 
 ---
 
-## ⛓️ Por que isso faz sentido na blockchain?
+## ⛓️ Why does this belong on a blockchain?
 
-- ✅ **Registro imutável e com data:** prova que a afirmação existia em determinado momento e não foi reescrita depois. Um banco de dados comum pode ser alterado por quem o administra.
-- ✅ **Partes que não confiam totalmente umas nas outras:** autores, revisores e público não dependem de um administrador central para guardar o histórico.
-- ✅ **Regras transparentes:** maioria, janelas de tempo e limite de contestações ficam no código, visíveis e auditáveis.
-- ✅ **Histórico completo:** cada voto, cada contestação e cada correção permanecem consultáveis.
+- ✅ **Immutable, timestamped record:** it proves that a claim existed at a given moment and was not rewritten later. A regular database can be changed by whoever runs it.
+- ✅ **Parties that do not fully trust each other:** authors, reviewers and the public do not depend on a central administrator to keep the history.
+- ✅ **Transparent rules:** majority, time windows and the challenge limit live in the code, visible and auditable.
+- ✅ **Full history:** every vote, challenge and correction stays queryable.
 
-> ⚠️ **O que a blockchain NÃO faz:** ela não garante que o dado inserido seja verdadeiro, apenas que ele não foi alterado depois. Quem confere as provas são os revisores. Veja [Limitações e riscos](#-limitações-e-riscos).
+> ⚠️ **What the blockchain does NOT do:** it does not guarantee that the data entered is true, only that it was not changed afterwards. Reviewers check the evidence. See [Limitations and risks](#-limitations-and-risks).
 
 ---
 
-## 🔄 Como funciona
+## 🔄 How it works
 
-### Papéis
+The sections below describe the full design, implemented in the **Sepolia** contracts. The Solana version implements the core cycle (record → AI → appeal → open vote → finalize); see [what it does not have yet](#what-the-solana-version-does-not-have-yet).
 
-| Papel | O que faz |
+### Roles
+
+| Role | What they do |
 |-------|-----------|
-| 📝 **Autor** | Registra uma afirmação ou promessa, anexa fontes e pode contestar um veredito **uma única vez**. |
-| 🤖 **Agentes de IA** | Quatro agentes pesquisam, avaliam as fontes, analisam e contradizem. O serviço grava o veredito **provisório** com um relatório auditável. |
-| 🧑‍⚖️ **Jurado** | Revisor sorteado para uma rodada. Sela o voto, depois o revela com justificativa e link de fonte. Não julga o próprio registro. |
-| 🎓 **Aprendiz** | Candidato em período de prova. Observa júris reais e vota **sem que o voto conte** no resultado. |
-| 👀 **Público** | Consulta registros, relatórios, votos, fontes e histórico, sem precisar de carteira. |
-| 🔑 **Dono do contrato** | Ajusta parâmetros (janelas, tamanho do júri) e define a carteira do serviço de IA. **Não escolhe revisores**: eles entram pela candidatura. |
+| 📝 **Author** | Records a claim or promise, attaches sources and can challenge a verdict **only once**. |
+| 🤖 **AI agents** | Four agents research, evaluate the sources, analyze and argue against. The service writes the **provisional** verdict with an auditable report. |
+| 🧑‍⚖️ **Juror** | A reviewer drawn for a round. Seals the vote, then reveals it with a justification and a source link. Never judges their own record. |
+| 🎓 **Apprentice** | A candidate on probation. Observes real juries and votes **without the vote counting** toward the result. |
+| 👀 **Public** | Reads records, reports, votes, sources and history, with no wallet needed. |
+| 🔑 **Contract owner** | Adjusts parameters (windows, jury size) and sets the AI service's wallet. **Does not choose reviewers**: they join through the application. |
 
-### Ciclo de vida de um registro
+### Life cycle of a record
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Registrada: registrar afirmacao ou promessa
-    Registrada --> Provisoria: IA com confianca alta
-    Registrada --> EmVerificacao: IA inconclusiva ou autor pula a IA
-    Provisoria --> EmVerificacao: recurso de humano na janela
-    Provisoria --> Finalizada: janela sem recurso (confirmarIA)
-    EmVerificacao --> Finalizada: mais de 50 por cento do juri
-    EmVerificacao --> SemConsenso: sem maioria
-    Finalizada --> EmVerificacao: contestar dentro da janela
-    Finalizada --> Definitivo: janela de contestacao encerrada
-    SemConsenso --> [*]
-    Definitivo --> [*]
+    [*] --> Recorded: record a claim or promise
+    Recorded --> Provisional: AI with high confidence
+    Recorded --> UnderReview: AI inconclusive or author skips the AI
+    Provisional --> UnderReview: human appeal within the window
+    Provisional --> Finalized: window with no appeal (confirmarIA)
+    UnderReview --> Finalized: more than 50 percent of the jury
+    UnderReview --> NoConsensus: no majority
+    Finalized --> UnderReview: challenge within the window
+    Finalized --> Final: challenge window closed
+    NoConsensus --> [*]
+    Final --> [*]
 ```
 
-| Estado | Significado |
+| Status | Meaning |
 |--------|-------------|
-| `Registrada` | O registro existe. Afirmações aguardam a IA; qualquer pessoa pode anexar fontes. |
-| `Provisoria` | A IA decidiu com confiança alta. Humanos têm a **janela de recurso** (3 dias) para recorrer. |
-| `EmVerificacao` | Júri humano: sorteio, voto selado, voto revelado. |
-| `Finalizada` | Houve veredito válido. Ainda pode ser **contestado** durante a janela. |
-| **Definitivo** | Não é um estado do contrato: é `ehDefinitivo(id) = true`, quando a janela de contestação fechou ou as 3 rodadas se esgotaram. |
-| `SemConsenso` | Ninguém teve mais de 50%. **Nenhum veredito foi gravado.** Estado final. |
+| `Registrada` (Recorded) | The record exists. Claims wait for the AI; anyone can attach sources. |
+| `Provisoria` (Provisional) | The AI decided with high confidence. Humans have the **appeal window** (3 days) to appeal. |
+| `EmVerificacao` (Under review) | Human jury: draw, sealed vote, revealed vote. |
+| `Finalizada` (Finalized) | There is a valid verdict. It can still be **challenged** during the window. |
+| **Final** | Not a contract status: it is `ehDefinitivo(id) = true`, when the challenge window has closed or the 3 rounds are used up. |
+| `SemConsenso` (No consensus) | Nobody got more than 50%. **No verdict was stored.** Terminal status. |
 
-### Quem aciona cada passo?
+### Who triggers each step?
 
-- **Afirmação:** a IA verifica sozinha. O autor pode **pular a IA** e mandar direto aos revisores.
-- **Promessa:** qualquer pessoa abre a verificação **depois que o prazo vence** (a IA não verifica promessas: cumprimento depende de fatos futuros).
-- **Sorteio, finalização e confirmação da IA:** qualquer pessoa aciona. Ninguém tem privilégio.
+- **Claim:** the AI verifies it automatically. The author can **skip the AI** and send it straight to the reviewers.
+- **Promise:** anyone opens the verification **after the deadline passes** (the AI does not verify promises: fulfillment depends on future facts).
+- **Draw, finalization and AI confirmation:** anyone can trigger them. Nobody has a privilege.
 
-### Vereditos possíveis
+### Possible verdicts
 
-| Tipo | Vereditos válidos |
+| Type | Valid verdicts |
 |------|-------------------|
-| 🗣️ Afirmação | `Verdadeira` · `Falsa` · `Inconclusiva` |
-| 🤝 Promessa | `Cumprida` · `ParcialmenteCumprida` · `NaoCumprida` |
+| 🗣️ Claim | `Verdadeira` (True) · `Falsa` (False) · `Inconclusiva` (Inconclusive) |
+| 🤝 Promise | `Cumprida` (Kept) · `ParcialmenteCumprida` (Partially kept) · `NaoCumprida` (Broken) |
 
-O contrato rejeita um veredito que não combine com o tipo (por exemplo, "Cumprida" numa afirmação).
+The contract rejects a verdict that does not match the type (for example, "Kept" on a claim).
 
-### Exemplo passo a passo (fictício)
+### Step-by-step example (fictional)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor A as Autor
-    participant C as Contrato OathChain
-    participant IA as Serviço de IA (4 agentes)
-    actor J as Jurados sorteados
-    actor P as Público
+    actor A as Author
+    participant C as OathChain contract
+    participant IA as AI service (4 agents)
+    actor J as Drawn jurors
+    actor P as Public
 
-    A->>C: registrarAfirmacao(texto, periodo 2025)
-    IA->>C: registrarVerificacaoIA(Verdadeira, 82%, hash do relatório)
-    Note over C: Provisória, 3 dias para recurso
-    P->>IA: baixa o relatório e confere o hash
-    J->>C: recorrerDaIA (um revisor discorda)
-    P->>C: sortearJurados (hash de bloco futuro)
-    J->>C: comprometerVoto(hash) - 1ª metade
-    J->>C: revelarVoto(veredito, sal, justificativa, link) - 2ª metade
+    A->>C: registrarAfirmacao(text, period 2025)
+    IA->>C: registrarVerificacaoIA(True, 82%, report hash)
+    Note over C: Provisional, 3 days to appeal
+    P->>IA: downloads the report and checks the hash
+    J->>C: recorrerDaIA (a reviewer disagrees)
+    P->>C: sortearJurados (future block hash)
+    J->>C: comprometerVoto(hash) - first half
+    J->>C: revelarVoto(verdict, salt, justification, link) - second half
     P->>C: finalizar(id)
-    Note over C: 3 de 5 jurados, mais de 50 por cento
-    C-->>P: Finalizada com resultado Verdadeira
-    Note over C: Janela de contestação de 7 dias, depois definitivo
+    Note over C: 3 of 5 jurors, more than 50 percent
+    C-->>P: Finalized with result True
+    Note over C: 7-day challenge window, then final
 ```
 
 ---
 
-## 🤖 Verificação híbrida (IA + júri)
+## 🤖 Hybrid verification (AI + jury)
 
-A professora do curso apontou que votação humana é lenta e que é difícil conseguir revisores confiáveis. A resposta do projeto: **a IA decide primeiro, os humanos só recorrem**.
+The course instructor pointed out that human voting is slow and that reliable reviewers are hard to find. The project's answer: **the AI decides first, humans only appeal**.
 
 ```mermaid
 flowchart LR
-    A[Afirmação registrada] --> P[🔎 Pesquisador<br/>busca fontes]
-    P --> V[📏 Avaliador de fontes<br/>nota de credibilidade]
-    V --> N[🧠 Analista especialista<br/>veredito + confiança]
-    N --> C[⚖️ Contraditor<br/>tenta derrubar]
-    C --> N2[🧠 Réplica do analista]
-    N2 --> R[📋 Relator em código<br/>regras fixas]
-    R --> X{Confiança ≥ 70<br/>e não inconclusiva?}
-    X -- Sim --> PR[Veredito PROVISÓRIO<br/>3 dias para recurso]
-    X -- Não --> J[Júri humano sorteado]
-    PR -- recurso --> J
-    PR -- sem recurso --> F[Finalizada]
+    A[Claim recorded] --> P[🔎 Researcher<br/>finds sources]
+    P --> V[📏 Source evaluator<br/>credibility score]
+    V --> N[🧠 Expert analyst<br/>verdict + confidence]
+    N --> C[⚖️ Contrarian<br/>tries to tear it down]
+    C --> N2[🧠 Analyst's reply]
+    N2 --> R[📋 Rapporteur in code<br/>fixed rules]
+    R --> X{Confidence ≥ 70<br/>and not inconclusive?}
+    X -- Yes --> PR[PROVISIONAL verdict<br/>3 days to appeal]
+    X -- No --> J[Randomly drawn human jury]
+    PR -- appeal --> J
+    PR -- no appeal --> F[Finalized]
 ```
 
-**Os 4 agentes** usam apenas provedores **gratuitos** (Groq, Gemini e OpenRouter `:free`), alternando entre eles quando um atinge o limite. Evidências vêm do Google Fact Check Tools, da Wikipédia e do Firecrawl (plano gratuito).
+**The 4 agents** use only **free** providers (Groq, Gemini and OpenRouter `:free`), switching between them when one hits its limit. Evidence comes from Google Fact Check Tools, Wikipedia and Firecrawl (free plan).
 
-| Agente | Função |
+| Agent | Role |
 |--------|--------|
-| 🔎 Pesquisador | Cria as consultas e coleta as evidências. |
-| 📏 Avaliador de fontes | Dá credibilidade de 0 a 100 a cada fonte (oficial e checagem profissional valem mais; blog vale menos). |
-| 🧠 Analista | Especialista no assunto (economia, saúde, política, educação, ciência, meio ambiente, segurança). Só pode usar as fontes encontradas. |
-| ⚖️ Contraditor | Procura falhas na conclusão do analista (fonte fraca, período errado, dado fora de contexto). |
-| 📋 Relator | **Não é IA.** É código com regras fixas e auditáveis: maioria de 2 em 3 votos; confiança = média de quem concordou; tetos (menos de 2 fontes = 50; nenhuma fonte com credibilidade ≥ 60 = 40; contraditor discorda = ×0,8). |
+| 🔎 Researcher | Writes the queries and collects the evidence. |
+| 📏 Source evaluator | Gives each source a credibility score from 0 to 100 (official sources and professional fact-checks are worth more; blogs are worth less). |
+| 🧠 Analyst | Subject expert (economy, health, politics, education, science, environment, security). Can only use the sources found. |
+| ⚖️ Contrarian | Looks for flaws in the analyst's conclusion (weak source, wrong period, data out of context). |
+| 📋 Rapporteur | **Not an AI.** It is code with fixed, auditable rules: majority of 2 out of 3 votes; confidence = average of those who agreed; caps (fewer than 2 sources = 50; no source with credibility ≥ 60 = 40; contrarian disagrees = ×0.8). |
 
-**Por que isso é confiável?**
+**Why is this trustworthy?**
 
-- 🧾 O relatório completo é um arquivo de texto cujo **hash (keccak256) vai para a blockchain**. O site baixa o arquivo e confere o hash na hora.
-- 🛡️ O texto das páginas é tratado como **dado, nunca como instrução** (defesa contra *prompt injection*), e respostas inválidas da IA viram "Inconclusiva".
-- 🔒 O serviço tem uma carteira própria (`agenteVerificador`) e **só ele** registra o veredito da IA. Ele **nunca decide sozinho em definitivo**: sempre há janela de recurso.
-- 📉 Limite diário de verificações protege as cotas gratuitas.
+- 🧾 The full report is a text file whose **keccak256 hash goes on-chain**. The website downloads the file and checks the hash on the spot.
+- 🛡️ Page text is treated as **data, never as instructions** (defense against *prompt injection*), and invalid AI answers become "Inconclusive".
+- 🔒 The service has its own wallet (`agenteVerificador`) and **only it** writes the AI verdict. It **never decides alone for good**: there is always an appeal window.
+- 📉 A daily verification limit protects the free quotas.
 
-> ⚠️ **Honestidade:** a IA pode errar. Por isso o veredito dela é provisório, o relatório é público e qualquer revisor pode recorrer. A IA só verifica **fatos checáveis**; opinião e previsão tendem a sair "Inconclusiva".
+> ⚠️ **Honesty:** the AI can be wrong. That is why its verdict is provisional, the report is public and any reviewer can appeal. The AI only verifies **checkable facts**; opinions and predictions tend to come out "Inconclusive".
 
-### O júri humano (recurso)
+### The human jury (appeal)
 
-1. **Sorteio:** `sortearJurados` usa o hash de um bloco que ainda não existia na abertura. Sem repetição; exclui o autor; prefere quem não julgou a rodada anterior.
-2. **Selar (1ª metade da janela):** cada jurado grava só `hash(veredito, sal, endereço, id, rodada)`.
-3. **Revelar (2ª metade):** mostra o voto com justificativa e link de fonte. O contrato confere o selo.
-4. **Resultado:** maioria absoluta do júri. Quem foi sorteado e não revelou ganha uma **falta**.
+1. **Draw:** `sortearJurados` uses the hash of a block that did not exist yet when the round opened. No repeats; the author is excluded; it prefers people who did not judge the previous round.
+2. **Seal (first half of the window):** each juror stores only `hash(verdict, salt, address, id, round)`.
+3. **Reveal (second half):** shows the vote with a justification and a source link. The contract checks the seal.
+4. **Result:** absolute majority of the jury. Anyone drawn who did not reveal gets an **absence**.
 
-No site, o "sal" é derivado de uma assinatura da MetaMask: se a pessoa fechar a página, basta assinar de novo e o voto é recuperado.
+On the website, the "salt" is derived from a MetaMask signature: if the person closes the page, they just sign again and the vote is recovered.
 
 ---
 
-## 🎓 Revisores sem porteiro: candidatura e prova
+## 🎓 Reviewers without a gatekeeper: application and probation
 
-Ninguém precisa pedir a uma pessoa para virar revisor: o caminho normal é a candidatura, e o contrato `GestaoRevisores` cuida de tudo. (Transparência: o dono ainda tem a função `definirRevisor`, usada só para cadastrar os primeiros revisores de teste com `setup-revisores.js`; numa versão real ela seria removida ou entregue a uma governança. Veja [Limitações](#-limitações-e-riscos).)
+Nobody needs to ask a person for permission to become a reviewer: the normal path is the application, and the `GestaoRevisores` contract handles everything (Sepolia version). (Transparency: the owner still has the `definirRevisor` function, used only to register the first test reviewers with `setup-revisores.js`; in a real version it would be removed or handed to a governance body. See [Limitations](#-limitations-and-risks).)
 
 ```mermaid
 flowchart LR
-    A[Candidatura<br/>depósito 0,01 ETH de teste] --> B[Aprendiz<br/>observa júris reais]
-    B --> C{5 votos fundamentados<br/>≤ 2 faltas<br/>7 dias de prova<br/>vaga na janela?}
-    C -- Sim --> D[Revisor<br/>promoção automática]
-    C -- Não --> B
-    B -- faltas demais --> E[Expulso<br/>saca o que sobrou]
-    D -- faltas demais --> B
+    A[Application<br/>0.01 test ETH deposit] --> B[Apprentice<br/>observes real juries]
+    B --> C{5 justified votes<br/>≤ 2 absences<br/>7 days of probation<br/>slot available?}
+    C -- Yes --> D[Reviewer<br/>automatic promotion]
+    C -- No --> B
+    B -- too many absences --> E[Removed<br/>withdraws what is left]
+    D -- too many absences --> B
 ```
 
-- **O que conta:** participar com fundamentação (justificativa + link de fonte).
-- **O que NÃO conta:** concordar com a maioria. O contrato **nunca compara** o voto do aprendiz com o resultado, e discordar **não custa nada**. Assim ninguém é induzido a "ir com as outras": quem pesquisa e chega a um veredito diferente não perde nada.
-- **O que custa:** ser sorteado e **não participar**. Cada falta tira 20% do depósito (o dinheiro fica retido no contrato) e, acima de 2 faltas, o aprendiz sai.
-- **Freio anti-enxurrada:** só 20% do total de revisores (mínimo 1) pode ser promovido por semana, o que impede que uma empresa crie centenas de contas e domine o júri de uma vez.
-- Qualquer pessoa pode chamar `promover`: sem porteiro.
+- **What counts:** taking part with reasoning (justification + source link).
+- **What does NOT count:** agreeing with the majority. The contract **never compares** the apprentice's vote with the result, and disagreeing **costs nothing**. That way nobody is pushed to "follow the crowd": whoever does the research and reaches a different verdict loses nothing.
+- **What costs:** being drawn and **not taking part**. Each absence takes 20% of the deposit (the money stays locked in the contract) and, above 2 absences, the apprentice is out.
+- **Anti-flood brake:** only 20% of the total number of reviewers (minimum 1) can be promoted per week, so a company cannot create hundreds of accounts and take over the jury at once.
+- Anyone can call `promover`: no gatekeeper.
 
 ---
 
-## 🕰️ A verdade muda com o tempo
+## 🕰️ Truth changes over time
 
-Um veredito correto hoje pode ficar errado amanhã, e a blockchain não esquece. Por isso o OathChain trata o veredito como **"o que a comunidade concluiu, com as provas disponíveis, em uma data"**, e não como verdade eterna.
+A verdict that is correct today can be wrong tomorrow, and the blockchain does not forget. That is why OathChain treats a verdict as **"what the community concluded, with the evidence available, on a date"**, not as an eternal truth.
 
-| Situação | Mecanismo |
+| Situation | Mechanism |
 |----------|-----------|
-| Erro na votação, logo depois | **Contestação:** janela de 7 dias, no máximo 2 contestações por registro. |
-| O fato mudou ou foi desmentido depois | **Registro que substitui** o antigo (campo "corrige o registro #N"). |
+| Error in the vote, right after | **Challenge:** 7-day window, at most 2 challenges per record. |
+| The fact changed or was debunked later | **A record that supersedes** the old one (field "corrects record #N"). |
 
-1. **Período de referência obrigatório.** "O Brasil paga R$ 1,2 tri em juros por ano" só faz sentido para um período. Ao exigir "em 2025", a maioria dos casos de "era verdade e deixou de ser" desaparece.
-2. **O cartão mostra a data.** O site exibe "Verificado em [data]", e não um "Verdadeiro" solto.
-3. **Correção por novo registro.** Uma nova afirmação pode apontar para uma afirmação **já finalizada** que ela corrige. Se a correção for aprovada como **Verdadeira**, o registro antigo ganha a faixa **"Superado pelo registro #N"** e continua visível, com todo o histórico.
-4. **Correção reversível.** Se a correção for derrubada numa contestação, a superação é desfeita.
+1. **Mandatory reference period.** "Brazil pays R$ 1.2 trillion in interest per year" only makes sense for a given period. By requiring "in 2025", most "it was true and stopped being true" cases disappear.
+2. **The card shows the date.** The website shows "Verified on [date]", not a bare "True".
+3. **Correction by a new record.** A new claim can point to an **already finalized** claim that it corrects. If the correction is approved as **True**, the old record gets the **"Superseded by record #N"** banner and stays visible, with all its history.
+4. **Reversible correction.** If the correction is overturned in a challenge, the supersession is undone.
 
 ```mermaid
 flowchart LR
-    A["Registro 1<br/>Verdadeira em 2024"] --> B["Passa o tempo<br/>o fato muda"]
-    B --> C["Registro 2<br/>corrige o registro 1"]
-    C --> D{"Revisores<br/>aprovam?"}
-    D -- "Sim, mais de 50%" --> E["Registro 1 vira Superado<br/>continua visível"]
-    D -- "Não" --> F["Registro 1 continua valendo"]
+    A["Record 1<br/>True in 2024"] --> B["Time passes<br/>the fact changes"]
+    B --> C["Record 2<br/>corrects record 1"]
+    C --> D{"Reviewers<br/>approve?"}
+    D -- "Yes, more than 50%" --> E["Record 1 becomes Superseded<br/>still visible"]
+    D -- "No" --> F["Record 1 still stands"]
 ```
 
 ---
 
-## ⚖️ As regras do jogo
+## ⚖️ The rules
 
-### Regra da maioria
+### Majority rule
 
-O veredito vence quando tem **mais de 50% do júri sorteado** (jurados, não aprendizes). A conta usa o **tamanho do júri**, e não só quem votou: quem não revela o voto conta como ausente.
+A verdict wins when it has **more than 50% of the drawn jury** (jurors, not apprentices). The count uses the **jury size**, not just who voted: whoever does not reveal counts as absent.
 
-| Jurados | Votos iguais necessários |
+| Jurors | Matching votes needed |
 |:-------:|:------------------------:|
 | 3 | 2 |
 | 5 | 3 |
 | 7 | 4 |
 
-Com o modo antigo (`tamanhoJuri = 0`), todos os revisores votam e vale a mesma regra sobre o total de revisores.
+In the old mode (`tamanhoJuri = 0`), every reviewer votes and the same rule applies to the total number of reviewers. The Solana version uses this mode: every active reviewer votes.
 
-### Parâmetros do contrato
+### Contract parameters (Sepolia)
 
-| Parâmetro | Valor inicial | Quem altera |
+| Parameter | Initial value | Who changes it |
 |-----------|:-------------:|-------------|
-| `minRevisores` | 3 | Dono |
-| `tamanhoJuri` / `aprendizesPorJuri` | 5 / 2 | Dono (vale só para rodadas futuras) |
-| `votoSecreto` | ligado | Dono |
-| `janelaVotacao` | 7 dias (metade para selar, metade para revelar) | Dono |
-| `janelaContestacao` | 7 dias | Dono |
-| `janelaRevisaoIA` | 3 dias | Dono |
-| `limiteConfianca` | 70 | Dono |
-| `MAX_RODADAS` | 3 (constante) | Ninguém |
+| `minRevisores` | 3 | Owner |
+| `tamanhoJuri` / `aprendizesPorJuri` | 5 / 2 | Owner (only for future rounds) |
+| `votoSecreto` | off by default (open vote with justification) | Owner |
+| `janelaVotacao` | 7 days (half to seal, half to reveal when secret) | Owner |
+| `janelaContestacao` | 7 days | Owner |
+| `janelaRevisaoIA` | 3 days | Owner |
+| `limiteConfianca` | 70 | Owner |
+| `MAX_RODADAS` | 3 (constant) | Nobody |
 
-### Proteções embutidas
+### Built-in protections
 
-- 🎲 **Júri sorteado** com o hash de um bloco futuro: nem o autor nem o dono escolhem quem julga.
-- 🔒 **Voto secreto (commit-reveal):** ninguém vê o voto dos outros até a etapa de revelar, o que evita copiar a maioria.
-- 📎 **Voto fundamentado:** revelar exige justificativa (mínimo de 40 caracteres) e um link de fonte.
-- 🧾 **Relatório da IA com hash na blockchain:** qualquer pessoa baixa o relatório e confere que ele não foi alterado.
-- 🚫 **O autor não é jurado** do próprio registro.
-- 🔁 **Nova rodada, novo júri:** quem julgou antes é evitado.
-- 1️⃣ **O autor contesta uma única vez**; no máximo 3 rodadas por registro.
-- ⏳ **Janelas "fotografadas":** mudar um parâmetro não afeta o que já está em andamento.
-- 📎 **Fontes:** antes da verificação qualquer pessoa anexa; durante, só quem está no júri; depois de encerrado, ninguém.
-- 🗂️ **Histórico preservado:** votos e contagens ficam separados por rodada.
+- 🎲 **Randomly drawn jury** using the hash of a future block: neither the author nor the owner chooses who judges.
+- 🔒 **Secret vote (commit-reveal):** nobody sees the others' votes until the reveal step, which prevents copying the majority.
+- 📎 **Reasoned vote:** every vote requires a justification (at least 40 characters) and a source link.
+- 🧾 **AI report with its hash on-chain:** anyone downloads the report and checks that it was not altered.
+- 🚫 **The author is never a juror** on their own record.
+- 🔁 **New round, new jury:** people who judged before are avoided.
+- 1️⃣ **The author challenges only once**; at most 3 rounds per record.
+- ⏳ **"Snapshotted" windows:** changing a parameter does not affect what is already in progress.
+- 📎 **Sources:** before verification anyone can attach them; during it, only the jury; after closing, nobody.
+- 🗂️ **History preserved:** votes and counts are kept separately per round.
 
-### O que acontece sem maioria?
+### What happens without a majority?
 
 ```mermaid
 flowchart LR
-    A[Votação em andamento] --> B{Algum veredito<br/>com mais de 50%?}
-    B -- Sim --> C[Finalizada<br/>veredito gravado]
-    B -- Não --> D{Todos votaram<br/>ou a janela acabou?}
-    D -- Não --> A
-    D -- Sim --> E[SemConsenso<br/>nenhum veredito gravado]
+    A[Vote in progress] --> B{Any verdict<br/>above 50%?}
+    B -- Yes --> C[Finalized<br/>verdict stored]
+    B -- No --> D{Everyone voted<br/>or the window closed?}
+    D -- No --> A
+    D -- Yes --> E[NoConsensus<br/>no verdict stored]
 ```
 
-> 💡 **Importante:** o registro original continua existindo na blockchain, porque ele foi gravado antes da votação e a rede não apaga nada. O que o contrato garante é que **nenhum veredito sem maioria seja gravado**. O site mostra como "verificado" somente o que `ehVerificado(id)` confirmar.
+> 💡 **Important:** the original record still exists on the blockchain, because it was written before the vote and the network deletes nothing. What the contract guarantees is that **no verdict without a majority is ever stored**. The website only shows as "verified" what `ehVerificado(id)` confirms.
 
 ---
 
-## 🖥️ O site
+## 🖥️ The website
 
-O site é uma aplicação **React (Vite)** que lê o contrato direto da blockchain, sem servidor próprio. Qualquer pessoa **lê** sem carteira; a carteira (MetaMask) só é pedida para agir.
+There are two websites, both **React (Vite)** apps that read the chain directly, with no server of their own. Anyone **reads** without a wallet; a wallet is only needed to act.
 
-| Tela | O que mostra |
+- **Sepolia version** (Portuguese, MetaMask): [oath-chain.vercel.app](https://oath-chain.vercel.app), code in [`frontend/`](frontend/).
+- **Solana version** (English, Phantom): code in [`frontend-solana/`](frontend-solana/).
+
+| Screen | What it shows |
 |------|--------------|
-| 🏠 **Início** | Página de apresentação, animada, para quem chega pela primeira vez: o problema, como funciona (registrar, votar, veredito, corrigir), números ao vivo do contrato, perguntas frequentes e atalhos para as outras telas. |
-| 📚 **Estante** | Cada registro é um livro, com a cor da situação (em votação, em contestação, definitivo, superado, sem consenso). Filtros por situação e por ano, panorama e últimas atualizações. |
-| 🔎 **Verificar** | Pesquisa se uma afirmação já foi verificada. Revisores veem o botão para registrar uma nova. |
-| 📄 **Registro** | A página de um registro: veredito, votos, fontes, histórico de correções e as ações. Inclui o **painel da IA** (veredito provisório, confiança, relatório com conferência de hash, botão de recurso) e o **painel do júri** (sorteio, selar, revelar, votos fundamentados). |
-| 🗺️ **Mapa** | Registros por estado e cidade, com a estante de cada região. |
-| 🧑‍⚖️ **Revisores** | Painel de quem vota (votos dados, votos pendentes) e a lista de revisores. |
-| 🎓 **Seja revisor** | Candidatura com depósito, progresso da prova (votos, faltas, tempo), promoção automática, desistência com saque e a lista de candidatos. |
-| 🕰️ **Linha do tempo** | Como a verdade mudou em cada assunto, com a cadeia de correções. |
-| 🗂️ **Assuntos** | Uma sala para cada assunto: Educação, Economia, Saneamento, Saúde, Segurança e Meio Ambiente. |
+| 🏠 **Home** | A scroll-driven animated opening for first-time visitors: what the project is, an exploded view of a record, the four steps, live numbers read from the chain and the latest verdicts. |
+| 🔎 **Explore** | Everything recorded, in four views: **List**, **Bookshelf** (each record is a book colored by its status), **Map** (records by Brazilian state and city) and **Timeline**. Search and status filters. |
+| 🗂️ **Subject rooms** | One room per subject (Education, Economy, Sanitation, Health, Security, Environment), each with its own animated illustration. |
+| 📄 **Record** | A record's page: progress steps, verdict, votes, sources and actions. It includes the **AI panel** (provisional verdict, confidence, report with hash check, appeal button) and the **jury panel** (draw, seal, reveal, reasoned votes). |
+| 🧑‍⚖️ **Get involved** | Reviewer dashboard (votes cast, votes pending), the reviewer list and, on Sepolia, the application with a deposit and the probation progress. On Solana, the admin panel. |
 
-Por enquanto, o **texto, o assunto, o estado e a cidade** de cada registro ficam guardados juntos, dentro do contrato (um pequeno JSON). Isso é **provisório**: com o IPFS, esse conteúdo passa para um arquivo lá, e o contrato guarda só o link (CID).
+For now, the **text, subject, state and city** of each record are stored together inside the contract (a small JSON). This is **temporary**: with IPFS, that content moves to a file there and the contract keeps only the link (CID).
 
 ---
 
-## 🎨 Identidade visual
+## 🎨 Visual identity
 
-O símbolo são **dois anéis entrelaçados**: um azul-marinho e um dourado, que lembram os elos de uma corrente (*chain*) e o "O" e o "C" do nome. O nome vai em minúsculas, em uma fonte sóbria e geométrica.
+The symbol is **two interlocked rings**: one navy and one gold, which recall the links of a chain and the "O" and "C" of the name. The name is set in lowercase, in a sober, geometric typeface.
 
 <p align="center">
-  <img src="docs/apresentacao-claro.png" alt="Logo do OathChain sobre fundo claro" width="48%">
-  <img src="docs/apresentacao-escuro.png" alt="Logo do OathChain sobre fundo escuro" width="48%">
+  <img src="docs/apresentacao-claro.png" alt="OathChain logo on a light background" width="48%">
+  <img src="docs/apresentacao-escuro.png" alt="OathChain logo on a dark background" width="48%">
 </p>
 
-| Cor | Código | Uso |
+| Color | Code | Use |
 |-----|:------:|-----|
-| Azul-marinho | `#041737` | Texto e anel da versão para fundo claro; fundo dos ícones |
-| Dourado | `#daa14e` | Anel dourado, destaques e botões principais |
-| Creme | `#f3ead3` | Texto e anel da versão para fundo escuro |
+| Navy | `#041737` | Text and ring on light backgrounds; icon background |
+| Gold | `#daa14e` | Gold ring, highlights and main buttons |
+| Cream | `#f3ead3` | Text and ring on dark backgrounds |
 
-Os arquivos ficam em `docs/` (para o README e apresentações) e em `frontend/public/` (para o site: logo, símbolo, ícones da aba do navegador e imagem de compartilhamento).
+The files live in `docs/` (for the README and presentations) and in `frontend/public/` and `frontend-solana/public/` (for the websites: logo, symbol, browser tab icons and social sharing image).
 
 ---
 
-## 🏗️ Arquitetura
+## 🏗️ Architecture
 
 ```mermaid
 flowchart TB
-    subgraph Usuario["👤 Usuário"]
-        UI["Site React<br/>(Vite)"]
-        W["Carteira MetaMask"]
+    subgraph User["👤 User"]
+        UI["React websites<br/>(Vite)"]
+        W["MetaMask / Phantom"]
     end
 
-    subgraph Rede["⛓️ Blockchain (Sepolia)"]
-        SC["OathChain<br/>registros, júri, votos, regras"]
-        GR["GestaoRevisores<br/>candidatura, prova, promoção"]
+    subgraph Chains["⛓️ Blockchains"]
+        SC["OathChain (Sepolia)<br/>records, jury, votes, rules"]
+        GR["GestaoRevisores (Sepolia)<br/>application, probation, promotion"]
+        SOL["OathChain Anchor program (Solana devnet)<br/>records, AI verdict, votes"]
     end
 
-    subgraph Fora["☁️ Fora da blockchain"]
-        SV["Serviço de IA (Node.js)<br/>4 agentes + relator"]
-        LLM["Groq · Gemini · OpenRouter<br/>(gratuitos)"]
-        EV["Fact Check · Wikipédia · Firecrawl"]
-        IPFS["IPFS (planejado)"]
+    subgraph Off["☁️ Off-chain"]
+        SV["AI service (Node.js)<br/>4 agents + rapporteur"]
+        LLM["Groq · Gemini · OpenRouter<br/>(free)"]
+        EV["Fact Check · Wikipedia · Firecrawl"]
+        IPFS["IPFS (Pinata)<br/>AI reports"]
     end
 
-    UI -- leitura --> SC
+    UI -- reads --> SC
+    UI -- reads --> SOL
     UI --> W --> SC
+    W --> SOL
     W --> GR
     SC <-- hooks --> GR
     SV -- registrarVerificacaoIA --> SC
+    SV -- registrar_verificacao_ia --> SOL
     SV --> LLM
     SV --> EV
-    UI -- relatório + conferência de hash --> SV
-    SC -. guardará só o CID .-> IPFS
+    SV --> IPFS
+    UI -- report + hash check --> IPFS
 ```
 
-**Por que dividir assim?** Guardar arquivos inteiros direto na blockchain seria caro demais. O plano é o contrato guardar só o **CID** (o "endereço" do conteúdo no IPFS) e o **hash**.
+**Why split it this way?** Storing whole files on-chain would be far too expensive. The chain keeps only the **hash** of the AI report and its **CID** (the content's "address" on IPFS).
 
-### Dados de cada registro
+### Data of each record (Sepolia)
 
 ```text
 Registro
-├── id, autor, tipo (Afirmação | Promessa)
-├── cidConteudo        -> conteúdo do registro (hoje um JSON; com o IPFS, o CID)
-├── hashCriterios      -> hash dos critérios da promessa
+├── id, autor, tipo (Claim | Promise)
+├── cidConteudo        -> record content (a JSON today; the CID with IPFS)
+├── hashCriterios      -> hash of the promise's criteria
 ├── prazo, criadoEm
 ├── estado, rodada, resultado
-├── "foto" da rodada: totalRevisores (tamanho do júri), epocaAbertura, fimVotacao
-├── veredito datado: finalizadoEm, fimContestacao
-└── afirmações: referencia (período), substitui, superadaPor
+├── round "snapshot": totalRevisores (jury size), epocaAbertura, fimVotacao
+├── dated verdict: finalizadoEm, fimContestacao
+└── claims: referencia (period), substitui, superadaPor
 
 Fonte
 └── cid, hashConteudo, anexadaPor, data, rodada
 ```
 
-### Funções principais
+### Main functions (Sepolia)
 
-| Função | Quem usa | O que faz |
+| Function | Who | What it does |
 |--------|----------|-----------|
-| `registrarAfirmacao(conteudo, referencia, substituiId)` | Qualquer carteira* | Cria uma afirmação, com período obrigatório e, se quiser, o id do registro que ela corrige. |
-| `registrarPromessa(conteudo, hashCriterios, prazo)` | Qualquer carteira* | Cria uma promessa com prazo no futuro e critérios obrigatórios. |
-| `anexarFonte(id, cid, hash)` | Qualquer pessoa ou revisor | Anexa uma fonte ao registro. |
-| `abrirVerificacao(id)` | Público (promessa) ou autor (afirmação) | Abre a votação e tira a "foto" dos revisores. |
-| `registrarVerificacaoIA(id, veredito, confianca, hash, url)` | Só o `agenteVerificador` | Grava o veredito provisório da IA (ou manda ao júri se a confiança for baixa). |
-| `recorrerDaIA(id, motivo)` | Autor ou revisor | Abre o júri humano dentro da janela de recurso (não gasta a contestação). |
-| `confirmarIA(id)` | Qualquer pessoa | Passada a janela sem recurso, finaliza com o veredito da IA. |
-| `sortearJurados(id)` | Qualquer pessoa | Sorteia o júri com o hash do bloco futuro. |
-| `comprometerVoto(id, hash)` / `revelarVoto(id, veredito, sal, justificativa, link)` | Jurado ou aprendiz | Voto secreto em duas etapas. |
-| `votar(id, veredito, justificativa)` | Jurado | Voto aberto (só com `votoSecreto` desligado ou modo antigo). |
-| `finalizar(id)` | Qualquer pessoa | Fecha a rodada: `Finalizada` ou `SemConsenso`. Aplica a substituição, se houver. |
-| `contestar(id, motivo)` | Autor (1 vez) ou revisor | Abre uma nova rodada, dentro da janela e do limite de 3. |
-| `definirJuri`, `definirGestao`, `definirAgenteVerificador`, `definirJanelaRevisaoIA`, `definirLimiteConfianca`, `definirMinRevisores`, `definirJanelaVotacao`, `definirJanelaContestacao` | Dono | Ajustam parâmetros. `definirRevisor` fica só como atalho de teste. |
-| `candidatar()` / `promover(addr)` / `rebaixar(addr)` / `sair()` / `sacar()` | Qualquer pessoa (`GestaoRevisores`) | Candidatura, promoção automática, saída e saque do depósito. |
+| `registrarAfirmacao(conteudo, referencia, substituiId)` | Reviewers* | Creates a claim, with a mandatory period and, optionally, the id of the record it corrects. |
+| `registrarPromessa(conteudo, hashCriterios, prazo)` | Reviewers* | Creates a promise with a future deadline and mandatory criteria. |
+| `anexarFonte(id, cid, hash)` | Anyone or a reviewer | Attaches a source to the record. |
+| `abrirVerificacao(id)` | Public (promise) or author (claim) | Opens the vote and takes the reviewers "snapshot". |
+| `registrarVerificacaoIA(id, veredito, confianca, hash, url)` | `agenteVerificador` only | Writes the AI's provisional verdict (or sends it to the jury if confidence is low). |
+| `recorrerDaIA(id, motivo)` | Author or reviewer | Opens the human jury within the appeal window (does not use up the challenge). |
+| `confirmarIA(id)` | Anyone | After the window with no appeal, finalizes with the AI verdict. |
+| `sortearJurados(id)` | Anyone | Draws the jury using the future block hash. |
+| `votarComJustificativa(id, veredito, justificativa, link)` | Juror or apprentice | Open vote with a justification and a source, in one transaction (default mode). |
+| `comprometerVoto(id, hash)` / `revelarVoto(id, veredito, sal, justificativa, link)` | Juror or apprentice | Secret vote in two steps (when `votoSecreto` is on). |
+| `finalizar(id)` | Anyone | Closes the round: `Finalizada` or `SemConsenso`. Applies the supersession, if any. Can close early once everyone drawn has voted. |
+| `contestar(id, motivo)` | Author (once) or reviewer | Opens a new round, within the window and the 3-round limit. |
+| `definirJuri`, `definirGestao`, `definirAgenteVerificador`, `definirJanelaRevisaoIA`, `definirLimiteConfianca`, `definirMinRevisores`, `definirJanelaVotacao`, `definirJanelaContestacao` | Owner | Adjust parameters. `definirRevisor` stays only as a test shortcut. |
+| `candidatar()` / `promover(addr)` / `rebaixar(addr)` / `sair()` / `sacar()` | Anyone (`GestaoRevisores`) | Application, automatic promotion, leaving and withdrawing the deposit. |
 
-* Desde a **v6**, só **revisores** registram: o contrato exige isso (`"Apenas revisores registram"`), e o site só mostra o botão para eles. O público entra pela candidatura em **Seja revisor**.
+\* Since **v6**, only **reviewers** record on Sepolia: the contract requires it (`"Apenas revisores registram"`), and the website only shows the button to them. The public joins through the application. On Solana, any wallet can record.
 
-**Consultas (gratuitas):** `obterRegistro` · `ehVerificado` · `ehDefinitivo` · `obterVerificacaoIA` · `obterJuri` · `obterPapel` · `obterCompromisso` · `obterFontes` · `obterVoto` · `obterContagem` · `obterRevisores` · `obterCandidato` · `podePromover`
+**Free queries:** `obterRegistro` · `ehVerificado` · `ehDefinitivo` · `obterVerificacaoIA` · `obterJuri` · `obterPapel` · `obterCompromisso` · `obterFontes` · `obterVoto` · `obterContagem` · `obterRevisores` · `obterCandidato` · `podePromover`
 
-### Eventos (o "diário" público)
+### Events (the public "diary")
 
 `RegistroCriado` · `FonteAnexada` · `VerificacaoIARegistrada` · `RecursoDaIA` · `IAConfirmada` · `VerificacaoAberta` · `JuradosSorteados` · `SorteioAdiado` · `VotoSelado` · `VotoRevelado` · `FaltaDeParticipacao` · `VotoRegistrado` · `Finalizado` · `SemConsenso` · `Superada` · `SuperacaoRevertida` · `Contestado` · `RevisorAlterado` · `Candidatou` · `Promovido` · `Rebaixado` · `Multa`
 
 ---
 
-## 🛠️ Tecnologias
+## 🛠️ Tech stack
 
-| Camada | Ferramenta |
+| Layer | Tool |
 |--------|------------|
-| Contrato inteligente | [Solidity](https://soliditylang.org/) 0.8.24 |
-| Ambiente de desenvolvimento e testes | [Hardhat](https://hardhat.org/) 2 |
-| Biblioteca de segurança | [OpenZeppelin Contracts](https://www.openzeppelin.com/contracts) 5 (`Ownable`) |
-| Testes | Mocha, Chai e ethers.js 6 |
-| Site | [React](https://react.dev/) com [Vite](https://vitejs.dev/) e ethers.js 6 |
-| Carteira | MetaMask |
-| Rede de testes | Sepolia, com um provedor RPC (Alchemy) |
-| Serviço de IA | Node.js 20+, sem framework; provedores gratuitos (Groq, Gemini, OpenRouter) |
-| Evidências | Google Fact Check Tools, Wikipédia, Firecrawl (plano gratuito) |
-| Armazenamento (planejado) | IPFS com serviço de *pinning* |
+| Solana program | [Anchor](https://www.anchor-lang.com/) (Rust), deployed with [Solana Playground](https://beta.solpg.io) |
+| Solana client | [@solana/web3.js](https://solana-labs.github.io/solana-web3.js/) 1.x, hand-written Borsh encoding, Phantom wallet |
+| Ethereum contracts | [Solidity](https://soliditylang.org/) 0.8.24 |
+| Development and tests | [Hardhat](https://hardhat.org/) 2, Mocha, Chai and ethers.js 6 |
+| Security library | [OpenZeppelin Contracts](https://www.openzeppelin.com/contracts) 5 (`Ownable`) |
+| Websites | [React](https://react.dev/) with [Vite](https://vitejs.dev/); ethers.js 6 (Sepolia) and web3.js (Solana) |
+| Wallets | MetaMask (Sepolia), Phantom (Solana) |
+| Networks | Sepolia (Alchemy RPC) and Solana devnet |
+| AI service | Node.js 20+, no framework; free providers (Groq, Gemini, OpenRouter) |
+| Evidence | Google Fact Check Tools, Wikipedia, Firecrawl (free plan) |
+| Storage | IPFS through Pinata (AI reports) |
 
 ---
 
-## 📁 Estrutura do projeto
+## 📁 Project structure
 
 ```text
 OathChain/
-├── contracts/
-│   ├── OathChain.sol            # contrato principal (IA, júri, voto secreto)
-│   └── GestaoRevisores.sol      # candidatura, prova e promoção automática
-├── test/
-│   ├── OathChain.test.js        # 56 testes (regras base, contestação, IA)
-│   └── Juri.test.js             # 30 testes (sorteio, voto aberto e secreto, candidatura)
-├── scripts/
-│   ├── deploy.js                # publica os 2 contratos (DEMO=1 liga janelas curtas)
-│   ├── autorizar-agente.js      # autoriza a carteira do serviço de IA no contrato já publicado
-│   ├── verificar.js             # verifica os 2 contratos no Etherscan
-│   ├── setup-revisores.js       # atalho de teste: cadastra revisores à mão
-│   └── janelas.js               # ajusta as 3 janelas (DEMO=1 = prazos curtos)
-├── servico/                     # serviço dos 4 agentes de IA
-│   ├── src/                     # filtro, agentes, busca, relatório (+IPFS), chain, servidor, cli,
-│   │                            #   diagnostico e acuracia
-│   ├── dados/acuracia.json      # afirmações com veredito conhecido (teste de acurácia)
-│   ├── test/                    # 31 testes com servidores falsos
-│   └── .env.exemplo
-├── deployments/sepolia.json     # endereços publicados (públicos)
-├── docs/
-│   ├── RELATORIO.md             # relatório final (governança, ameaças, limitações, resultados)
-│   ├── HOSPEDAGEM.md            # passo a passo: Vercel, Render, Pinata, Etherscan
-│   └── ROTEIRO-DEMO.md          # roteiro do vídeo de demonstração
-├── render.yaml                  # hospedagem do serviço de IA no Render (sem segredos)
-├── frontend/
+├── solana/                      # NEW: Solana version (hackathon)
+│   ├── Anchor.toml, Cargo.toml
+│   └── programs/oathchain/src/lib.rs   # Anchor program
+├── frontend-solana/             # NEW: English website for Solana (Phantom)
 │   └── src/
-│       ├── App.jsx, main.jsx
-│       ├── paginas/             # Início (abertura comandada pela rolagem), Explorar (abas Lista, Estante,
-│       │                        #   Assuntos, Mapa, Linha do tempo), Registro, Participar, Registrar
-│       ├── Cena.jsx, Simbolo.jsx # ilustrações animadas dos assuntos e o símbolo da logo em vetor
-│       ├── paineis.jsx          # painel da IA e painel do júri
-│       ├── useDados.js, oathchain.js, config.js
-│       ├── deployment.json      # endereços + bloco (o deploy atualiza sozinho)
-│       └── abi.json, abiGestao.json
-├── hardhat.config.js            # viaIR + otimizador (o contrato passa de 22 KB)
+│       ├── solana/              # cliente.js (instructions + Borsh), config.js, solana.json (Program ID)
+│       ├── useDados.js          # reads the program and shapes the data for every screen
+│       └── paginas/             # Home, Explore, Record, Register, Get involved
+├── contracts/
+│   ├── OathChain.sol            # main Ethereum contract (AI, jury, secret vote)
+│   └── GestaoRevisores.sol      # application, probation and automatic promotion
+├── test/
+│   ├── OathChain.test.js        # 56 tests (base rules, challenges, AI)
+│   └── Juri.test.js             # 30 tests (draw, open and secret vote, application)
+├── scripts/
+│   ├── deploy.js                # deploys the 2 contracts (DEMO=1 turns on short windows)
+│   ├── autorizar-agente.js      # authorizes the AI service wallet on a deployed contract
+│   ├── verificar.js             # verifies the 2 contracts on Etherscan
+│   ├── setup-revisores.js       # test shortcut: registers reviewers by hand
+│   └── janelas.js               # adjusts the 3 windows (DEMO=1 = short deadlines)
+├── servico/                     # AI service (4 agents)
+│   ├── src/                     # filter, agents, search, report (+IPFS), chain, server, cli,
+│   │                            #   diagnostics, accuracy and solana.js (Solana writer)
+│   ├── dados/acuracia.json      # claims with a known verdict (accuracy test)
+│   ├── test/                    # 31 tests with fake servers
+│   └── .env.exemplo
+├── deployments/sepolia.json     # deployed addresses (public)
+├── docs/
+│   ├── SOLANA.md                # Solana step-by-step guide and video script
+│   ├── RELATORIO.md             # final report (governance, threats, limitations, results)
+│   ├── HOSPEDAGEM.md            # hosting guide: Vercel, Render, Pinata, Etherscan
+│   └── ROTEIRO-DEMO.md          # demo video script (Sepolia)
+├── render.yaml                  # AI service hosting on Render (no secrets)
+├── frontend/                    # Sepolia website (Portuguese)
+├── hardhat.config.js            # viaIR + optimizer (the contract is over 22 KB)
 ├── package.json
 └── README.md
 ```
 
 ---
 
-## 🚀 Como rodar
+## 🚀 Getting started
 
-### Pré-requisitos
+### Prerequisites
 
-- [Node.js](https://nodejs.org/) (versão LTS) e [Git](https://git-scm.com/)
-- Um editor, como o [VS Code](https://code.visualstudio.com/)
-- Para publicar na Sepolia: a extensão **MetaMask**, uma carteira de testes com ETH de teste e uma chave RPC (por exemplo, no Alchemy)
+- [Node.js](https://nodejs.org/) (LTS) and [Git](https://git-scm.com/)
+- An editor, such as [VS Code](https://code.visualstudio.com/)
+- **Solana:** the **Phantom** extension in Devnet mode and devnet SOL ([faucet.solana.com](https://faucet.solana.com)). See [the Solana section](#run-the-solana-version).
+- **Sepolia:** the **MetaMask** extension, a test wallet with test ETH and an RPC key (for example, from Alchemy)
 
-### 1. Contrato
+### 1. Ethereum contracts
 
 ```bash
 git clone https://github.com/paivafgustavo/OathChain.git
@@ -507,37 +580,37 @@ npx hardhat compile
 npx hardhat test
 ```
 
-Resultado esperado:
+Expected result:
 
 ```text
-  76 passing
+  86 passing
 ```
 
-### 2. Publicar na Sepolia
+### 2. Deploy to Sepolia
 
-Crie um arquivo `.env` na raiz (ele já está no `.gitignore` e **nunca** deve ir para o GitHub):
+Create a `.env` file in the root (it is already in `.gitignore` and must **never** go to GitHub):
 
 ```text
-SEPOLIA_RPC_URL=https://eth-sepolia.g.alchemy.com/v2/SUA_CHAVE
-PRIVATE_KEY=chave_privada_da_carteira_de_testes
+SEPOLIA_RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
+PRIVATE_KEY=private_key_of_your_test_wallet
 ```
 
 ```bash
 npx hardhat run scripts/deploy.js --network sepolia
 ```
 
-O `deploy.js` publica o `OathChain` e o `GestaoRevisores`, liga um ao outro e grava os endereços em `deployments/sepolia.json` e em `frontend/src/deployment.json`; o site passa a usar os contratos novos sozinho. Para uma **demonstração rápida**, publique com `DEMO=1` (janelas de minutos, depósito de 0,001 ETH, júri de 3 e prova de 2 votos):
+`deploy.js` deploys `OathChain` and `GestaoRevisores`, links them and writes the addresses to `deployments/sepolia.json` and `frontend/src/deployment.json`; the website picks up the new contracts automatically. For a **quick demo**, deploy with `DEMO=1` (windows of minutes, 0.001 ETH deposit, jury of 3 and probation of 2 votes):
 
 ```bash
-DEMO=1 npx hardhat run scripts/deploy.js --network sepolia      # Linux e Mac
+DEMO=1 npx hardhat run scripts/deploy.js --network sepolia      # Linux and Mac
 $env:DEMO=1; npx hardhat run scripts/deploy.js --network sepolia # PowerShell
 ```
 
-Revisores entram pela página **Seja revisor** (candidatura). Para o começo, quando ainda não há ninguém para compor um júri, `scripts/setup-revisores.js` cadastra revisores à mão (é só um atalho de teste).
+Reviewers join through the application page. At the start, when nobody can form a jury yet, `scripts/setup-revisores.js` registers reviewers by hand (just a test shortcut).
 
-> ⚠️ Use **só uma carteira de testes**, sem dinheiro de verdade. Nunca compartilhe a chave privada nem a frase de 12 palavras.
+> ⚠️ Use **only a test wallet**, with no real money. Never share your private key or your 12-word phrase.
 
-### 3. Site
+### 3. Sepolia website
 
 ```bash
 cd frontend
@@ -545,200 +618,210 @@ npm install
 npm run dev
 ```
 
-Abra o endereço que aparecer (normalmente `http://localhost:5173`). Para votar e registrar, conecte a MetaMask na rede **Sepolia** e use contas de revisor.
+Open the address shown (usually `http://localhost:5173`). To vote and record, connect MetaMask on **Sepolia** and use reviewer accounts.
 
-### 4. Serviço de IA (opcional, gratuito)
+### 4. AI service (optional, free)
 
 ```bash
 cd servico
 npm install
-copy .env.exemplo .env     # Windows (use cp no Linux/Mac) e preencha as chaves
+copy .env.exemplo .env     # Windows (use cp on Linux/Mac), then fill in the keys
 node src/cli.js --texto "O PIB do Brasil cresceu 3% em 2024" --assunto Economia --ref 2024
-npm run diagnostico        # confere .env, contrato, autorização do agente e saldo (não mostra chaves)
-npm start                  # fica vigiando afirmações novas e registrando o veredito
-npm run acuracia -- --max 5   # mede a acurácia contra afirmações com veredito conhecido
+npm run diagnostico        # checks .env, contract, agent authorization and balance (never prints keys)
+npm start                  # watches for new claims and writes the verdict (Sepolia, plus Solana if configured)
+npm run solana             # Solana only
+npm run acuracia -- --max 5   # measures accuracy against claims with a known verdict
 ```
 
-Para autorizar a carteira do serviço num contrato já publicado: ponha o endereço público dela em `AGENTE_VERIFICADOR` no `.env` da raiz e rode `npx hardhat run scripts/autorizar-agente.js --network sepolia`. Com `PINATA_JWT` no `servico/.env`, os relatórios também vão para o **IPFS** (a blockchain guarda `ipfs://CID`).
+To authorize the service wallet on an already deployed Sepolia contract: put its public address in `AGENTE_VERIFICADOR` in the root `.env` and run `npx hardhat run scripts/autorizar-agente.js --network sepolia`. With `PINATA_JWT` in `servico/.env`, reports also go to **IPFS** (the chain stores `ipfs://CID`).
 
-Chaves gratuitas: **Groq** (console.groq.com) ou **Gemini** (aistudio.google.com); opcionais: **Firecrawl** e **Google Fact Check**. Crie uma **carteira nova só para o serviço**, defina o endereço dela com `AGENTE_VERIFICADOR` antes do deploy (ou `definirAgenteVerificador`) e ponha a chave dela em `PRIVATE_KEY_AGENTE`. Sem nenhuma chave de IA, o serviço roda em **modo demonstração** (respostas simuladas, e o relatório avisa).
+Free keys: **Groq** (console.groq.com) or **Gemini** (aistudio.google.com); optional: **Firecrawl** and **Google Fact Check**. Create a **new wallet just for the service**, set its address with `AGENTE_VERIFICADOR` before deploying (or `definirAgenteVerificador`) and put its key in `PRIVATE_KEY_AGENTE`. With no AI key at all, the service runs in **demo mode** (simulated answers, and the report says so).
 
-### Demonstração com janelas curtas
+### Demo with short windows
 
-Na Sepolia o tempo não pode ser acelerado. Para mostrar uma janela fechando ao vivo, ligue os prazos curtos (votação 20 min, contestação 5 min, recurso da IA 5 min) **antes** de registrar:
+On Sepolia, time cannot be sped up. To show a window closing live, turn on the short deadlines (voting 20 min, challenge 5 min, AI appeal 5 min) **before** recording:
 
 ```powershell
 $env:DEMO=1; npx hardhat run scripts/janelas.js --network sepolia; Remove-Item Env:DEMO
 ```
 
-Depois rode o mesmo comando sem `DEMO` para voltar ao normal (7 dias / 7 dias / 3 dias). O passo a passo do vídeo está em [docs/ROTEIRO-DEMO.md](docs/ROTEIRO-DEMO.md). Os testes automatizados, por outro lado, simulam a passagem do tempo com os recursos do Hardhat.
+Then run the same command without `DEMO` to go back to normal (7 days / 7 days / 3 days). The video walkthrough is in [docs/ROTEIRO-DEMO.md](docs/ROTEIRO-DEMO.md). The automated tests, on the other hand, simulate the passage of time with Hardhat. On Solana, the admin sets the windows (300 s for the demo) in the website's admin panel.
 
 ---
 
-## 🧪 Cobertura dos testes
+## 🧪 Test coverage
 
-**86 testes de contrato** (simulam também a passagem do tempo) e **31 testes do serviço de IA** (com servidores falsos, sem gastar cota), incluindo o filtro de fato vs. opinião, as métricas de acurácia e o envio ao IPFS.
+**86 contract tests** (which also simulate the passage of time) and **31 AI service tests** (with fake servers, so no quota is spent), including the fact-vs-opinion filter, the accuracy metrics and the IPFS upload.
 
-### Acurácia da IA (`npm run acuracia`)
+### AI accuracy (`npm run acuracia`)
 
-15 afirmações de veredito conhecido (7 verdadeiras, 5 falsas, 3 opiniões/previsões), com modelos gratuitos:
+15 claims with a known verdict (7 true, 5 false, 3 opinions/predictions), with free models:
 
-| Métrica | Resultado |
+| Metric | Result |
 |---|---|
-| **Precisão quando a IA decide sozinha** (confiança ≥ 70%) | **100%** (10 de 10) |
-| Erros graves (Verdadeira ↔ Falsa) | **0** |
-| Fatos decididos sem precisar do júri | 83% (10 de 12; os outros 2 saíram "Inconclusiva" e iriam ao júri) |
-| Opiniões/previsões barradas pelo filtro | 3 de 3, e nenhum fato barrado por engano |
+| **Precision when the AI decides alone** (confidence ≥ 70%) | **100%** (10 of 10) |
+| Severe errors (True ↔ False) | **0** |
+| Facts decided without the jury | 83% (10 of 12; the other 2 came out "Inconclusive" and would go to the jury) |
+| Opinions/predictions caught by the filter | 3 of 3, and no fact blocked by mistake |
 
-São fatos fáceis e sem controvérsia, então é um teto otimista. Com **notícias reais e recentes** (11 itens; 5 medidos até agora, porque os créditos da busca na web acabaram), a IA continuou sem erros graves, mas decidiu sozinha em só 1 de 4 fatos: sem achar a página exata, ela devolve a decisão ao júri. Detalhes e limites em [docs/RELATORIO.md](docs/RELATORIO.md).
+These are easy, uncontroversial facts, so it is an optimistic ceiling. With **real, recent news** (11 items; 5 measured so far, because the web search credits ran out), the AI still made no severe errors, but decided alone on only 1 of 4 facts: without finding the exact page, it hands the decision back to the jury. Details and limits in [docs/RELATORIO.md](docs/RELATORIO.md).
 
-### Testes automatizados
+### Automated tests
 
-| Área | O que é verificado |
+| Area | What is checked |
 |------|--------------------|
-| **Registro** | Afirmação e promessa; prazo no passado; critérios vazios; período de referência obrigatório. |
-| **Administração** | Só o dono mexe em parâmetros; mínimo de revisores; lista sem repetição. |
-| **Fontes** | Quem pode anexar em cada estado. |
-| **Regra da maioria** | 2 de 3 bastam; 1-1-1 vira `SemConsenso`; janela acabando; 4 revisores exigem 3 votos. |
-| **Contestação e janela** | Autor só 1 vez; limite de 3 rodadas; janela fecha e torna definitivo; histórico preservado. |
-| **Substituição** | Correção aprovada supera o antigo; rejeitada não supera; correção derrubada desfaz a superação. |
-| **Verificação por IA** | Só o agente registra; confiança alta = provisório; baixa = júri; recurso; confirmação; correção pela IA. |
-| **Sorteio** | Só após o bloco futuro; 5 distintos; autor excluído; aprendizes observam; novo júri evita o anterior; sorteio adiado após 256 blocos; falha sem jurados suficientes. |
-| **Voto secreto** | Selar e revelar nas etapas certas; selo duplicado, voto que não confere, sem justificativa ou sem link; `votar` bloqueado; maioria sobre o tamanho do júri; voto de aprendiz não conta. |
-| **Candidatura** | Depósito; só o `OathChain` registra estatísticas; **discordar da maioria não é punido**; promoção automática; limite de crescimento; faltas, multa de 20% e expulsão; saída com reembolso. |
-| **Serviço de IA** | Regras do relator; saneamento de respostas inválidas; pipeline de 4 agentes; *prompt injection*; troca de provedor em 429; bloqueio de SSRF; hash do relatório. |
+| **Records** | Claim and promise; deadline in the past; empty criteria; mandatory reference period. |
+| **Administration** | Only the owner changes parameters; minimum reviewers; list without duplicates. |
+| **Sources** | Who can attach in each status. |
+| **Majority rule** | 2 of 3 is enough; 1-1-1 becomes `SemConsenso`; window closing; 4 reviewers require 3 votes. |
+| **Challenge and window** | Author only once; 3-round limit; window closes and makes it final; history preserved. |
+| **Supersession** | An approved correction supersedes the old record; a rejected one does not; an overturned correction undoes it. |
+| **AI verification** | Only the agent writes; high confidence = provisional; low = jury; appeal; confirmation; correction by the AI. |
+| **Draw** | Only after the future block; 5 distinct jurors; author excluded; apprentices observe; a new jury avoids the previous one; draw postponed after 256 blocks; fails without enough jurors. |
+| **Secret vote** | Seal and reveal in the right steps; duplicate seal, vote that does not match, missing justification or link; `votar` blocked; majority over the jury size; apprentice vote does not count. |
+| **Application** | Deposit; only `OathChain` records statistics; **disagreeing with the majority is never punished**; automatic promotion; growth limit; absences, 20% fine and removal; leaving with a refund. |
+| **AI service** | Rapporteur rules; sanitizing invalid answers; 4-agent pipeline; *prompt injection*; provider switch on 429; SSRF blocking; report hash. |
 
-O fluxo do site também foi testado de ponta a ponta em um navegador automatizado: recurso, sorteio, selar, revelar, finalizar e candidatura.
+The Sepolia website flow was also tested end to end in an automated browser: appeal, draw, seal, reveal, finalize and application. The Solana client was tested for instruction encoding and account decoding, and its instructions were checked against the deployed devnet program by simulation.
 
 ---
 
 ## 🗺️ Roadmap
 
-**Semana 1: contrato** ✅
+**Week 1: contract** ✅
 
-- [x] Estruturas, funções e eventos
-- [x] Regra de maioria, contestação e limite de rodadas
-- [x] Testes automatizados
-- [x] Código e README no GitHub
+- [x] Structures, functions and events
+- [x] Majority rule, challenges and round limit
+- [x] Automated tests
+- [x] Code and README on GitHub
 
-**Semana 2: publicação e interface** ✅
+**Week 2: deployment and interface** ✅
 
-- [x] Publicar o contrato na testnet **Sepolia**
-- [x] Janela de contestação, veredito definitivo e correção por novo registro ("Superado")
-- [x] Site em React ligado ao contrato, identidade visual e página inicial animada
-- [x] Fluxo completo testado com a MetaMask
+- [x] Deploy the contract to the **Sepolia** testnet
+- [x] Challenge window, final verdict and correction by a new record ("Superseded")
+- [x] React website connected to the contract, visual identity and animated home page
+- [x] Full flow tested with MetaMask
 
-**Semana 3: IA, júri e demonstração** 🚧
+**Week 3: AI, jury and demo** ✅
 
-- [x] Verificação híbrida: 4 agentes de IA gratuitos com relatório auditável (hash na blockchain)
-- [x] Júri sorteado (hash de bloco futuro) e voto secreto com justificativa e fonte
-- [x] Candidatura aberta com período de prova e promoção automática (sem porteiro)
-- [x] Painéis da IA, do júri e página "Seja revisor" no site
-- [x] Publicar a v5 na Sepolia
-- [x] Filtro de "fato versus opinião" antes da IA
-- [x] Ferramenta de teste de acurácia da IA (`npm run acuracia`)
-- [x] **IPFS** para os relatórios da IA (com as fontes consultadas), opcional via Pinata
-- [x] Diagnóstico do serviço e script para autorizar o agente sem novo deploy
-- [x] Roteiro da demonstração com janelas curtas ([docs/ROTEIRO-DEMO.md](docs/ROTEIRO-DEMO.md))
-- [x] Serviço testado com chaves reais na Sepolia (IA → júri → encerramento automático)
-- [x] Relatório final ([docs/RELATORIO.md](docs/RELATORIO.md)) e guia de publicação ([docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md))
-- [x] Site na Vercel ([oath-chain.vercel.app](https://oath-chain.vercel.app)) e serviço de IA no Render
-- [ ] Verificar os contratos no Etherscan
-- [x] Teste de acurácia completo (15 de 15: 100% de precisão quando decide sozinha, 0 erros graves)
-- [ ] Acrescentar afirmações difíceis checadas por agências à base de acurácia
-- [ ] IPFS também para o texto dos registros (hoje fica no contrato)
-- [ ] Gravar o vídeo
+- [x] Hybrid verification: 4 free AI agents with an auditable report (hash on-chain)
+- [x] Randomly drawn jury (future block hash) and open vote with a justification and a source (secret vote available)
+- [x] Open application with probation and automatic promotion (no gatekeeper)
+- [x] AI panel, jury panel and application page on the website
+- [x] Fact-vs-opinion filter before the AI
+- [x] AI accuracy test tool (`npm run acuracia`)
+- [x] **IPFS** for the AI reports (with the sources consulted), optional through Pinata
+- [x] Service diagnostics and a script to authorize the agent without redeploying
+- [x] Service tested with real keys on Sepolia (AI → jury → automatic closing)
+- [x] Final report ([docs/RELATORIO.md](docs/RELATORIO.md)) and hosting guide ([docs/HOSPEDAGEM.md](docs/HOSPEDAGEM.md))
+- [x] Website on Vercel ([oath-chain.vercel.app](https://oath-chain.vercel.app)) and AI service on Render
+- [x] Full accuracy test (15 of 15: 100% precision when deciding alone, 0 severe errors)
 
-### 🔭 Visão de futuro
+**Dev3Pack Solana Hackathon (Nov 27–29, 2026)** ✅
 
-- 🌐 **API aberta:** sites, aplicativos e extensões de navegador consultam os vereditos.
-- 📺 **Verificador em tempo real:** um aplicativo em cima do registro, que consulta vereditos já existentes.
-- 📚 **Arquivo permanente de fontes:** cada fonte citada é copiada e guardada de forma imutável, para o link não morrer.
-- ⚡ **Rede de camada 2:** reduz o custo por registro.
-- 🪙 **Token próprio (fase 2):** veja [abaixo](#-token-próprio-fase-2).
-- 🏛️ **Governança comunitária:** regras de revisão e reputação decididas de forma aberta; o dono entrega o controle dos parâmetros a uma governança (multisig ou votação).
+- [x] Anchor program with PDAs for config, records, reviewers and votes
+- [x] Deploy to Solana devnet
+- [x] English website with the Phantom wallet (`frontend-solana/`)
+- [x] AI service writing verdicts to Solana, with automatic confirmation and finalization
+
+**Next**
+
+- [ ] Solana: randomly drawn jury with VRF, reviewer application with a deposit and probation, challenges and attached sources
+- [ ] Verify the Sepolia contracts on Etherscan
+- [ ] Add hard claims checked by fact-checking agencies to the accuracy set
+- [ ] IPFS for the record text too (today it lives in the contract/program)
+- [ ] Mainnet, with a multisig instead of a single admin
+
+### 🔭 Vision
+
+- 🌐 **Open API:** websites, apps and browser extensions query the verdicts.
+- 📺 **Real-time checker:** an app on top of the ledger that looks up existing verdicts.
+- 📚 **Permanent source archive:** every cited source is copied and stored immutably, so links never die.
+- ⚡ **Low-cost chains:** Solana (done) and layer-2 networks reduce the cost per record.
+- 🪙 **Own token (phase 2):** see [below](#-own-token-phase-2).
+- 🏛️ **Community governance:** review and reputation rules decided in the open; the owner hands control of the parameters to a governance body (multisig or voting).
 
 ---
 
-## 🛡️ Modelo de ameaças
+## 🛡️ Threat model
 
-| Ameaça | Como é tratada |
+| Threat | How it is handled |
 |--------|----------------|
-| **Muitas contas para manipular votos (sybil)** | Quem **registra** e quem **decide** são separados. Para julgar, a conta precisa passar pela prova (votos fundamentados, tempo) e pelo **freio de crescimento**; entrar custa **depósito**; o júri é **sorteado**, então comprar vários lugares não garante nenhum. Prova de humanidade (Human Passport, World ID) fica como reforço futuro: ela garante "uma pessoa, uma conta", não honestidade. |
-| **Informação falsa entra no site** | Nenhum sistema garante verdade na entrada. A IA checa as fontes, mostra o relatório e é **provisória**; humanos recorrem; o histórico nunca é apagado. |
-| **IA errada ou manipulada** | Relator em código com tetos de confiança, contraditor obrigatório, texto de páginas tratado como dado, saneamento das respostas, recurso humano. |
-| **Copiar a maioria / pressão social** | Justificativa e fonte obrigatórias em cada voto, nenhuma métrica de "concordância com a maioria" e aprendizes livres para discordar. O voto secreto (commit-reveal) existe no contrato e pode ser ligado com `definirJuri(..., true)`. |
-| **Autor escolhe quem julga** | Sorteio com hash de bloco futuro; autor excluído. |
-| **Sorteado some** | Falta, multa e perda do posto. |
-| **Dono do contrato abusa** | Não escolhe o júri nem vota. Mas ainda pode cadastrar/remover revisores (`definirRevisor`, porta de teste), trocar o contrato de gestão, escolher a carteira da IA e ajustar parâmetros. Tudo fica registrado em eventos públicos; na versão real, esses poderes passariam a uma governança (multisig ou votação). |
-| **Spam de verificações esgotando a cota da IA** | Limite diário e limite por IP no serviço. |
-| **Ataque ao serviço (SSRF, injeção)** | Só `http/https`, bloqueio de endereços internos, textos de terceiros isolados. |
+| **Many accounts to manipulate votes (sybil)** | Whoever **records** and whoever **decides** are separate. To judge, an account must pass probation (reasoned votes, time) and the **growth brake**; joining costs a **deposit**; the jury is **drawn**, so buying several seats guarantees none. Proof of personhood (Human Passport, World ID) is a future reinforcement: it ensures "one person, one account", not honesty. |
+| **False information gets in** | No system guarantees truth at the input. The AI checks the sources, shows the report and is **provisional**; humans appeal; the history is never deleted. |
+| **Wrong or manipulated AI** | Rapporteur in code with confidence caps, mandatory contrarian, page text treated as data, answer sanitizing, human appeal. |
+| **Copying the majority / social pressure** | Justification and source required on every vote, no "agreement with the majority" metric, and apprentices free to disagree. The secret vote (commit-reveal) exists in the contract and can be turned on with `definirJuri(..., true)`. |
+| **Author picks the judges** | Draw with a future block hash; author excluded. |
+| **A drawn juror disappears** | Absence, fine and loss of the seat. |
+| **The contract owner abuses power** | Does not choose the jury and does not vote. But can still add/remove reviewers (`definirRevisor`, a test door; on Solana, `adicionar_revisor`), swap the management contract, choose the AI wallet and adjust parameters. Everything is recorded in public events; in a real version, these powers would move to a governance body (multisig or voting). |
+| **Spam that drains the AI quota** | Daily limit and per-IP limit in the service. |
+| **Attacks on the service (SSRF, injection)** | Only `http/https`, internal addresses blocked, third-party text isolated. |
 
 ---
 
-## 🪙 Token próprio (fase 2)
+## 🪙 Own token (phase 2)
 
-Neste protótipo o depósito é em **ETH de teste**, o que é mais simples e mais seguro. Um token próprio só faria sentido numa fase seguinte, e com regras para não corromper a verificação:
+In this prototype the deposit is in **test ETH**, which is simpler and safer. An own token would only make sense in a later phase, and with rules so it does not corrupt the verification:
 
-- **Um revisor, um voto:** o token não pode comprar mais peso de voto (senão vira "quem tem mais dinheiro decide a verdade").
-- **Reputação não transferível:** a reputação é ligada à carteira e não pode ser vendida.
-- **Recompensa por qualidade, não por concordância:** pagar por justificativa e fonte, nunca por votar com a maioria.
-- **Depósito em token** (em vez de ETH) para a candidatura, com multa por falta.
+- **One reviewer, one vote:** the token cannot buy more voting weight (otherwise it becomes "whoever has more money decides the truth").
+- **Non-transferable reputation:** reputation is tied to the wallet and cannot be sold.
+- **Reward quality, not agreement:** pay for justification and sources, never for voting with the majority.
+- **Deposit in the token** (instead of ETH) for the application, with a fine for absences.
 
-Por isso o token está registrado aqui como **trabalho futuro**.
+That is why the token is listed here as **future work**.
 
 ---
 
-## ⚠️ Limitações e riscos
+## ⚠️ Limitations and risks
 
-Este é um **protótipo acadêmico**. Os limites abaixo são conhecidos e fazem parte do projeto.
+This is an **academic prototype**. The limits below are known and part of the project.
 
-| Risco | Descrição | Resposta atual ou prevista |
+| Risk | Description | Current or planned answer |
 |-------|-----------|----------------------------|
-| **Dado falso na entrada** | A blockchain garante que o registro não foi alterado, não que seja verdadeiro. | IA com relatório público, recurso humano e histórico imutável. |
-| **Erros da IA** | Modelos gratuitos erram, e podem ter limites de uso e dados usados pelo provedor. | Veredito provisório, recurso, tetos de confiança e teste de acurácia (`npm run acuracia`). |
-| **Fato versus opinião** | A IA só verifica fatos checáveis. | Filtro antes da IA: opinião e previsão vão direto ao júri como "Inconclusiva", com o motivo no relatório. |
-| **Quem decide o que é verdade** | O ponto central do projeto. | Critérios mensuráveis, vários revisores, maioria obrigatória, contestação e correção. |
-| **Verdade que muda** | Um veredito correto hoje pode estar errado depois. | Veredito datado, período de referência e registro que substitui o antigo. |
-| **Contas falsas (ataque sybil)** | Muitas contas tentando entrar. | Depósito, prova, freio de crescimento e sorteio. Não é infalível: veja o [modelo de ameaças](#-modelo-de-ameaças). |
-| **Poder do dono** | O dono ajusta parâmetros, a carteira da IA e o contrato de gestão, e ainda pode cadastrar revisores à mão (`definirRevisor`). | Ações registradas em eventos públicos; remover a porta de teste e passar os poderes a uma governança fica para a versão real. |
-| **Serviço de IA centralizado** | Uma carteira roda a IA; se cair, afirmações ficam sem veredito provisório. | O autor pode pular a IA e ir ao júri; o relatório é verificável. Sem resposta da IA (cota esgotada), o serviço não grava nada em vez de gravar um veredito falso. |
-| **Cotas gratuitas de IA** | Os planos grátis limitam chamadas por minuto e por dia (cerca de 5 a 10 verificações por dia no Gemini). | Troca automática de provedor, espera no limite por minuto, limite diário no serviço. |
-| **Júri pequeno** | Com poucos revisores o sorteio é pouco diverso. | O crescimento é gradual; o contrato exige jurados suficientes. |
-| **Sorteio com hash de bloco** | Um validador poderia influenciar o hash em tese. | Aceitável para uma testnet acadêmica; em produção usaria uma fonte de aleatoriedade verificável (ex.: VRF). |
-| **Conteúdo dentro do contrato** | O texto e os metadados dos registros ficam gravados no próprio contrato (os relatórios da IA já podem ir para o IPFS). | Levar também o texto dos registros para o IPFS, com o contrato guardando só o CID. |
-| **Hash da fonte não conferido** | O contrato não verifica se o hash corresponde ao arquivo. | A conferência é feita por quem abre a cópia. |
-| **Conteúdo que ninguém apaga** | Um registro imutável também pode receber conteúdo ilegal ou nocivo. | Discussão obrigatória no relatório. |
-| **Difamação e questões legais** | Emitir veredito sobre pessoas reais é sensível. | Na demonstração, só afirmações fictícias ou documentadas publicamente. |
-| **Contestação por revisores** | Um revisor pode contestar dentro da janela e do limite de rodadas. | Janela de tempo e limite global de 3 rodadas. |
-| **Público não contesta direto** | Só o autor e os revisores contestam. | Quem discorda pede a um revisor ou registra uma correção. |
-| **Disponibilidade do IPFS** | Os arquivos precisam continuar sendo mantidos por alguém. | Serviço de *pinning*. |
+| **False data at the input** | The blockchain guarantees the record was not changed, not that it is true. | AI with a public report, human appeal and immutable history. |
+| **AI errors** | Free models make mistakes, have usage limits and the provider may use the data. | Provisional verdict, appeal, confidence caps and an accuracy test (`npm run acuracia`). |
+| **Fact versus opinion** | The AI only verifies checkable facts. | Filter before the AI: opinions and predictions go straight to the jury as "Inconclusive", with the reason in the report. |
+| **Who decides what is true** | The central question of the project. | Measurable criteria, several reviewers, mandatory majority, challenges and corrections. |
+| **Truth that changes** | A verdict correct today can be wrong later. | Dated verdict, reference period and a record that supersedes the old one. |
+| **Fake accounts (sybil attack)** | Many accounts trying to get in. | Deposit, probation, growth brake and draw. Not infallible: see the [threat model](#-threat-model). |
+| **Owner power** | The owner adjusts parameters, the AI wallet and the management contract, and can still add reviewers by hand. | Actions recorded in public events; removing the test door and handing the powers to a governance body is left for the real version. |
+| **Centralized AI service** | One wallet runs the AI; if it goes down, claims get no provisional verdict. | The author can skip the AI and go to the jury; the report is verifiable. Without an AI answer (quota exhausted), the service writes nothing instead of writing a fake verdict. |
+| **Free AI quotas** | Free plans limit calls per minute and per day (about 5 to 10 verifications per day on Gemini). | Automatic provider switch, waiting on the per-minute limit, daily limit in the service. |
+| **Small jury** | With few reviewers the draw is not very diverse. | Growth is gradual; the contract requires enough jurors. |
+| **Block hash randomness** | A validator could, in theory, influence the hash. | Acceptable for an academic testnet; production would use verifiable randomness (e.g., VRF). |
+| **Content inside the contract** | The text and metadata of records are stored in the contract/program itself (AI reports can already go to IPFS). | Move the record text to IPFS too, with the chain keeping only the CID. |
+| **Source hash not checked** | The contract does not verify that the hash matches the file. | Whoever opens the copy does the check. |
+| **Content nobody can delete** | An immutable record can also receive illegal or harmful content. | A required discussion in the report. |
+| **Defamation and legal issues** | Issuing verdicts about real people is sensitive. | In the demo, only fictional claims or publicly documented facts. |
+| **Challenges by reviewers** | A reviewer can challenge within the window and the round limit. | Time window and a global limit of 3 rounds. |
+| **The public cannot challenge directly** | Only the author and reviewers challenge. | Whoever disagrees asks a reviewer or records a correction. |
+| **IPFS availability** | Files must keep being pinned by someone. | A *pinning* service. |
 
-> 🔎 **Neutralidade:** as regras do contrato são idênticas para qualquer pessoa, partido ou tema. Nenhum nome, lado político ou assunto recebe tratamento diferente no código.
-
----
-
-## 📜 Aviso
-
-OathChain é um **projeto educacional** e roda apenas em ambiente de testes. Os exemplos usados são **fictícios**. Não use este contrato para emitir vereditos sobre pessoas reais, e não envie dinheiro de verdade para ele.
+> 🔎 **Neutrality:** the contract's rules are identical for every person, party or subject. No name, political side or topic gets different treatment in the code.
 
 ---
 
-## 👤 Autor
+## 📜 Disclaimer
 
-**Gustavo** · Ciência da Computação, UFG
-Projeto do curso de blockchain da **LetsCocreate** (bloco 5)
+OathChain is an **educational project** and runs only on test networks. Do not use it to issue verdicts about real people, and do not send real money to it.
+
+---
+
+## 👤 Author
+
+**Gustavo** · Computer Science, Federal University of Goiás (UFG)
+LetsCocreate blockchain course project (block 5), extended to Solana for the Dev3Pack hackathon
 
 GitHub: [@paivafgustavo](https://github.com/paivafgustavo)
 
 ---
 
-## 📄 Licença
+## 📄 License
 
-Distribuído sob a licença **MIT**.
+Distributed under the **MIT** license.
 
 <div align="center">
 
-*Promessas feitas em público merecem memória pública.*
+*Promises made in public deserve public memory.*
 
 </div>
