@@ -47,6 +47,8 @@ OathChain started as an Ethereum (Sepolia) project. **During the Dev3Pack Solana
 | **JS client without an IDL**: builds instructions and decodes accounts with Borsh by hand, so it does not depend on the Anchor version | [`frontend-solana/src/solana/cliente.js`](frontend-solana/src/solana/cliente.js) |
 | **AI service writing to Solana**: the same 4 agents verify Solana records and write the verdict on-chain; they also confirm and finalize records automatically | [`servico/src/solana.js`](servico/src/solana.js) |
 
+**Live website:** **[oathchain-solana.vercel.app](https://oathchain-solana.vercel.app)** (use Phantom in Solana Devnet mode)
+
 **Program ID (devnet):** [`DPSvGAqS1pcKwmdNZMmDHoKYQBrvyQNwYRRM6neJzkXx`](https://explorer.solana.com/address/DPSvGAqS1pcKwmdNZMmDHoKYQBrvyQNwYRRM6neJzkXx?cluster=devnet)
 
 ### Program design
@@ -381,7 +383,7 @@ flowchart LR
 There are two websites, both **React (Vite)** apps that read the chain directly, with no server of their own. Anyone **reads** without a wallet; a wallet is only needed to act.
 
 - **Sepolia version** (Portuguese, MetaMask): [oath-chain.vercel.app](https://oath-chain.vercel.app), code in [`frontend/`](frontend/).
-- **Solana version** (English, Phantom): code in [`frontend-solana/`](frontend-solana/).
+- **Solana version** (English, Phantom): [oathchain-solana.vercel.app](https://oathchain-solana.vercel.app), code in [`frontend-solana/`](frontend-solana/).
 
 | Screen | What it shows |
 |------|--------------|
@@ -721,7 +723,7 @@ The Sepolia website flow was also tested end to end in an automated browser: app
 
 - [x] Anchor program with PDAs for config, records, reviewers and votes
 - [x] Deploy to Solana devnet
-- [x] English website with the Phantom wallet (`frontend-solana/`)
+- [x] English website with the Phantom wallet ([oathchain-solana.vercel.app](https://oathchain-solana.vercel.app))
 - [x] AI service writing verdicts to Solana, with automatic confirmation and finalization
 
 **Next**
