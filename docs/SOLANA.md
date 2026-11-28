@@ -103,6 +103,6 @@ Dica: em Settings → Domains dá para trocar o nome para algo como `oathchain-s
 | 1:20–2:00 | Terminal com `npm run solana`, depois a página do registro | "Four AI agents debate: a researcher, a source evaluator, an analyst and a contrarian. The service writes the verdict, the confidence and the report's keccak256 hash to Solana." Clique em "Read the report and check the hash". |
 | 2:00–2:40 | Conta Revisor 1 | "The AI verdict is provisional. Any reviewer can appeal." Recorra (Appeal). Depois vote com justificativa e fonte. "Nobody is punished for disagreeing with the majority; a vote just needs a reason and a source." |
 | 2:40–3:10 | Conta Revisor 2, depois **Finalize** | Vote. Mostre que finaliza quando todos votaram. Abra a conta do registro no Solana Explorer. Mostre a estante e o mapa. |
-| 3:10–3:40 | Início do site | "Why Solana: each record costs a fraction of a cent and confirms in under a second, so newsrooms can record thousands of claims. Next steps: a randomly drawn jury with VRF, reviewer deposits and mainnet." |
+| 3:10–3:40 | Início do site | "Why Solana: each transaction costs a fraction of a cent in fees and confirms in under a second; a record keeps a small rent deposit of about 0.006 SOL. Next steps: a randomly drawn jury with VRF, reviewer deposits and mainnet." |
 
 **Dica:** faça um ensaio completo antes de gravar. Os prazos de 5 minutos são definidos na inicialização e podem ser mudados no Admin panel.

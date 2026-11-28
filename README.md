@@ -74,7 +74,7 @@ OathChain started as an Ethereum (Sepolia) project. **During the Dev3Pack Solana
 
 ### Why Solana
 
-- **Cost:** each record is a small account whose rent costs a fraction of a cent, so newsrooms could record thousands of claims.
+- **Cost:** each transaction fee is 0.000005 SOL (a fraction of a cent). A record account holds a rent deposit of about 0.0056 SOL (970 bytes) and a vote about 0.0036 SOL; moving the text to IPFS would shrink that deposit, and closing accounts would return it.
 - **Speed:** confirmation in under a second. The AI verdict shows up on the page minutes after a record is created.
 - **Simple, auditable state:** every record, vote and reviewer is a PDA that anyone can inspect on Solana Explorer.
 

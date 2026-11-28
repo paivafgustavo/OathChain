@@ -9,7 +9,7 @@ import { SOLANA_CLUSTER } from "../solana/config";
 import { explorador } from "../solana/cliente";
 
 const PASSOS = [
-  ["1", "Record a claim", "Any Solana wallet can record a claim or a promise. It costs a fraction of a cent in rent."],
+  ["1", "Record a claim", "Any Solana wallet can record a claim or a promise. It costs about 0.006 SOL of rent, a deposit held by the record account."],
   ["2", "The AI gives a provisional verdict", "Four agents debate it. The verdict, confidence and the report's hash are written to the record's account."],
   ["3", "Reviewers decide appeals", "Each reviewer votes openly with a justification and a source. More than 50% of reviewers sets the verdict."],
 ];
