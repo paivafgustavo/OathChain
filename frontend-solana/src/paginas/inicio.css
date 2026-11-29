@@ -244,3 +244,12 @@
   .por-sol-l{grid-template-columns:1fr;gap:6px}
   .passos-cab h2{font-size:24px}
 }
+
+/* Subtítulo e botões só aparecem depois que a logo se forma e o "public proof." entra (250-350px).
+   visibility também anima: invisível, o botão não recebe clique nem foco por engano. */
+@keyframes cta-vem{0%{opacity:0;visibility:hidden;transform:translateY(28px)}1%{visibility:visible}100%{opacity:1;visibility:visible;transform:none}}
+@media (prefers-reduced-motion:no-preference){
+@supports (animation-timeline: view()){
+  .tr-a .hero-cta{will-change:transform,opacity;animation:cta-vem cubic-bezier(.3,.7,.2,1) both;animation-timeline:scroll(root);animation-range:300px 370px}
+}
+}
