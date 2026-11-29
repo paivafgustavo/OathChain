@@ -194,3 +194,53 @@
   .faixa-c{width:270px}
   .ini-final{padding:26px 20px;border-radius:20px}
 }
+
+/* ===== Landing revisada (mentoria, 28/11): tese de valor, problema, valor e Solana como meio ===== */
+.tr-a .elos{width:min(420px,78vw,52svh)}
+.palco-col{gap:22px}
+.hero-cta{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;max-width:680px}
+.hero-sub{margin:0;color:#C9D1E3;font-size:clamp(16px,1.5vw,19px);line-height:1.5;text-wrap:balance}
+.hero-botoes,.final-botoes{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.final-botoes{justify-content:flex-start}
+.tr-a .falas{min-height:clamp(44px,5.6vw,78px)}
+.hero-botoes .wallet{justify-content:center}
+
+.problema h2{font-size:clamp(30px,3.6vw,48px);max-width:18ch;margin:0 0 14px}
+.prob-intro{max-width:64ch;font-size:17px;line-height:1.6;margin:0 0 28px}
+.prob-lista{list-style:none;margin:0 0 28px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.prob-lista .card{display:grid;gap:10px;align-content:start}
+.prob-lista h3{margin:0;font-size:22px}
+.prob-lista p{margin:0;line-height:1.55}
+.prob-n{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#2A1A1A;color:var(--f);font:700 15px var(--fonte-titulo)}
+.prob-resposta{margin:0;max-width:70ch;font-size:18px;line-height:1.55;color:var(--creme)}
+.prob-resposta b{color:var(--ouro);font-weight:600}
+
+.ini-faixa-cab h2{margin:0}
+.passos-cab{display:flex;flex-direction:column;align-items:center;gap:20px}
+.passos-cab h2{margin:0;text-align:center;font-size:clamp(26px,2.6vw,36px)}
+
+.valor-grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.valor-c{display:grid;gap:10px;align-content:start}
+.valor-c h3{margin:0;font-size:20px}
+.valor-c p{margin:0;line-height:1.55}
+.val-ic{width:30px;height:30px;color:var(--ouro)}
+.valor-nota{margin:26px 0 0;max-width:70ch;color:var(--creme);font-size:17px;line-height:1.55}
+
+.por-sol{background:#081124;border:1px solid var(--line2);border-radius:28px;padding:44px 40px}
+.por-sol h2{margin:0 0 8px}
+.por-sol-sub{margin:0 0 26px;color:#C9D1E3;font-size:17px}
+.por-sol dl{margin:0;display:grid;grid-template-columns:1fr;gap:0}
+.faixa-mascara:has(.faixa.parada){-webkit-mask-image:none;mask-image:none}
+.faixa.parada{max-width:1200px;width:auto;margin:0 auto;flex-wrap:wrap}
+.por-sol-l{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:16px 0;border-top:1px solid var(--line2)}
+.por-sol dt{color:var(--ouro);font-weight:700}
+.por-sol dd{margin:0;color:#C9D1E3;line-height:1.55}
+
+@media (max-width:720px){
+  .tr-a .elos{width:min(300px,70vw,34svh)}
+  .hero-sub{font-size:15px}
+  .hero-botoes .main-btn,.hero-botoes .wallet{flex:1 1 auto}
+  .por-sol{padding:28px 20px;border-radius:20px}
+  .por-sol-l{grid-template-columns:1fr;gap:6px}
+  .passos-cab h2{font-size:24px}
+}
